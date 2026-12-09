@@ -187,6 +187,11 @@ export default function ShockLab({
   async function run(item: Form = form) {
     setBusy(true);
     setRes(null);
+    // On narrow screens the result panel sits below the form: bring it into view.
+    if (window.innerWidth < 1024) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById("feed-result")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
     try {
       const r = await fetch("/api/feed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item) });
       const j = (await r.json()) as FeedResult | { error?: string };
@@ -254,7 +259,7 @@ export default function ShockLab({
               <option value="news">News article</option>
               <option value="social">Social media post</option>
               <option value="filing">Exchange filing</option>
-              <option value="macro">Policy or economy news</option>
+              <option value="macro">Economy or policy</option>
             </select>
           </label>
           <label className="text-sm">
@@ -311,7 +316,13 @@ export default function ShockLab({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-line bg-sheet p-5 md:p-6" aria-live="polite" aria-busy={busy} aria-labelledby="result-title">
+      <section
+        id="feed-result"
+        className="scroll-mt-4 rounded-2xl border border-line bg-sheet p-5 md:p-6"
+        aria-live="polite"
+        aria-busy={busy}
+        aria-labelledby="result-title"
+      >
         <h2 id="result-title" className="font-display text-2xl font-bold">
           What the desk did
         </h2>
