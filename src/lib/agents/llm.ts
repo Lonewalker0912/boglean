@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 
-export const MODEL = process.env.GEMINI_MODEL ?? "gemini-flash-latest";
+export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+/** Used when the main model is overloaded (503) for a couple of attempts in a row. */
+export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite";
 
 let client: GoogleGenAI | null = null;
 function ai(): GoogleGenAI {
@@ -14,17 +16,19 @@ export interface Usage {
   inputTokens: number;
   outputTokens: number;
 }
-export const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
+export const usage: Usage & { fallbackCalls: number } = { calls: 0, inputTokens: 0, outputTokens: 0, fallbackCalls: 0 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** One structured call. The response is forced to match `schema` (JSON Schema). Retries rate limits. */
-export async function generateJSON<T>(system: string, prompt: string, schema: object, attempts = 5): Promise<T> {
+export async function generateJSON<T>(system: string, prompt: string, schema: object, attempts = 7): Promise<T> {
   let lastErr: unknown;
+  let overloaded = 0;
   for (let i = 0; i < attempts; i++) {
+    const model = overloaded >= 2 ? FALLBACK_MODEL : MODEL;
     try {
       const res = await ai().models.generateContent({
-        model: MODEL,
+        model,
         contents: prompt,
         config: {
           systemInstruction: system,
@@ -34,6 +38,7 @@ export async function generateJSON<T>(system: string, prompt: string, schema: ob
         },
       });
       usage.calls++;
+      if (model !== MODEL) usage.fallbackCalls++;
       usage.inputTokens += res.usageMetadata?.promptTokenCount ?? 0;
       usage.outputTokens += res.usageMetadata?.candidatesTokenCount ?? 0;
       const text = res.text ?? "";
@@ -41,10 +46,11 @@ export async function generateJSON<T>(system: string, prompt: string, schema: ob
     } catch (e) {
       lastErr = e;
       const msg = String(e);
-      const retryable = /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|500|overloaded|JSON/i.test(msg);
+      const retryable = /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|500|overloaded|high demand|JSON/i.test(msg);
       if (!retryable) break;
+      if (/503|UNAVAILABLE|high demand|overloaded/i.test(msg)) overloaded++;
       const hinted = Number(msg.match(/retry in (\d+(?:\.\d+)?)s/i)?.[1]);
-      await sleep(Number.isFinite(hinted) ? hinted * 1000 + 500 : 2000 * 2 ** i);
+      await sleep(Number.isFinite(hinted) ? hinted * 1000 + 500 : Math.min(30_000, 2000 * 2 ** i));
     }
   }
   throw lastErr;

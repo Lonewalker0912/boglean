@@ -18,7 +18,9 @@ export function tokens(s: string): string[] {
 /** Numbers that appear in a string, normalised ("1,200.50" -> "1200.5", "12%" -> "12"). */
 export function numbers(s: string): string[] {
   const out: string[] = [];
-  for (const m of s.matchAll(/-?\d[\d,]*(?:\.\d+)?/g)) {
+  // Skip labels glued to letters (Q2, 3Q2026, FY27) and calendar years: they are dates, not figures.
+  for (const m of s.matchAll(/(?<![A-Za-z\d.])-?\d[\d,]*(?:\.\d+)?(?![A-Za-z\d])/g)) {
+    if (/^(19|20)\d\d$/.test(m[0])) continue;
     const n = Number(m[0].replace(/,/g, ""));
     if (Number.isFinite(n)) out.push(String(n));
   }

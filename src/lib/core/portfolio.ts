@@ -172,6 +172,7 @@ export function maxDrawdown(equity: number[]): number {
 /** Equity curve of a fixed-weight portfolio (daily rebalanced) over aligned price series. */
 export function backtest(weights: Record<string, number>, prices: Record<string, number[]>): number[] {
   const names = Object.keys(weights).filter((k) => prices[k]?.length);
+  if (!names.length) return [1];
   const len = Math.min(...names.map((k) => prices[k].length));
   const eq = [1];
   for (let t = 1; t < len; t++) {

@@ -37,9 +37,11 @@ function containment(quote: string, passage: string): number {
   return q.filter((t) => p.has(t)).length / q.length;
 }
 
-export function checkCitation(c: Citation, passages: Map<string, Passage>): CheckedCitation {
+export function checkCitation(raw: Partial<Citation> & { passageId: string; quote: string }, passages: Map<string, Passage>): CheckedCitation {
+  // The model cites by passage id; the document id is derived from it, never trusted separately.
+  const c: Citation = { ...raw, docId: raw.passageId.split("#")[0], passageId: raw.passageId.trim() };
   const p = passages.get(c.passageId);
-  if (!p || p.docId !== c.docId) return { ...c, status: "missing_passage" };
+  if (!p) return { ...c, status: "missing_passage" };
   const nq = normalize(c.quote);
   const np = normalize(p.text);
   if (!nq) return { ...c, status: "not_found" };

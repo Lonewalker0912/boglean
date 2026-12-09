@@ -72,7 +72,7 @@ function Claims({ claims, sources }: { claims: CheckedClaim[]; sources: SourceMa
   );
 }
 
-function speak(text: string, lang: "en-IN" | "hi-IN") {
+function browserSpeak(text: string, lang: "en-IN" | "hi-IN") {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -82,7 +82,33 @@ function speak(text: string, lang: "en-IN" | "hi-IN") {
   window.speechSynthesis.speak(u);
 }
 
-function CompanyDetail({ a, info, sources }: { a: CompanyAnalysis; info?: CompanyInfo; sources: SourceMap }) {
+const audioCache = new Map<string, string>();
+let current: HTMLAudioElement | null = null;
+
+/** Natural voice via ElevenLabs (stored explanations only); falls back to the browser's built-in voice. */
+async function speak(company: string, lang: "en" | "hi", text: string, live: boolean) {
+  current?.pause();
+  if (!live) {
+    const id = `${company}:${lang}`;
+    try {
+      let url = audioCache.get(id);
+      if (!url) {
+        const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company, lang }) });
+        if (!r.ok) throw new Error(String(r.status));
+        url = URL.createObjectURL(await r.blob());
+        audioCache.set(id, url);
+      }
+      current = new Audio(url);
+      await current.play();
+      return;
+    } catch {
+      /* fall through to the browser voice */
+    }
+  }
+  browserSpeak(text, lang === "hi" ? "hi-IN" : "en-IN");
+}
+
+function CompanyDetail({ a, info, sources, live }: { a: CompanyAnalysis; info?: CompanyInfo; sources: SourceMap; live: boolean }) {
   const [lang, setLang] = useState<"en" | "hi">("en");
   const explain = lang === "en" ? a.judge.explainEnglish : a.judge.explainHindi;
   return (
@@ -105,7 +131,7 @@ function CompanyDetail({ a, info, sources }: { a: CompanyAnalysis; info?: Compan
           <span className="text-sm font-semibold">In plain words</span>
           <button onClick={() => setLang("en")} className={`rounded px-2 py-0.5 text-xs ${lang === "en" ? "bg-black text-white" : "bg-white"}`}>English</button>
           <button onClick={() => setLang("hi")} className={`rounded px-2 py-0.5 text-xs ${lang === "hi" ? "bg-black text-white" : "bg-white"}`}>हिन्दी</button>
-          <button onClick={() => speak(explain, lang === "en" ? "en-IN" : "hi-IN")} className="ml-auto rounded bg-white px-2 py-0.5 text-xs ring-1 ring-black/10">🔊 Listen</button>
+          <button onClick={() => speak(a.company, lang, explain, live)} className="ml-auto rounded bg-white px-2 py-0.5 text-xs ring-1 ring-black/10">🔊 Listen</button>
         </div>
         <p className="text-[15px] leading-relaxed">{explain}</p>
       </div>
@@ -376,7 +402,7 @@ export default function Dashboard({ results, companies, sources, meta }: { resul
               if (r.portfolio) setLivePortfolio(r.portfolio);
             }}
           />
-          <Card title="Research">{sel ? <CompanyDetail a={sel} info={info(sel.company)} sources={sources} /> : <p className="text-sm text-black/50">Select a company.</p>}</Card>
+          <Card title="Research">{sel ? <CompanyDetail a={sel} info={info(sel.company)} sources={sources} live={Boolean(overrides[sel.company])} /> : <p className="text-sm text-black/50">Select a company.</p>}</Card>
         </div>
       </div>
 
