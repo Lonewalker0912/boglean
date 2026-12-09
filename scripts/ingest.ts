@@ -110,6 +110,37 @@ async function main() {
         ].filter(Boolean).join("\n\n"),
       });
 
+      // Quarterly results and ratios as a citable "results" document (₹ crore = 1e7).
+      try {
+        const fin = await yf.quoteSummary(t, { modules: ["financialData", "earnings"] }, { validateResult: false });
+        const f = fin.financialData ?? {};
+        const cr = (x: number) => `₹${Math.round(x / 1e7).toLocaleString("en-IN")} crore`;
+        const lines: string[] = [];
+        for (const q of fin.earnings?.financialsChart?.quarterly?.slice(-4) ?? []) {
+          lines.push(`Quarter ${q.date} (fiscal ${q.fiscalQuarter}): revenue ${cr(q.revenue)}, net profit ${cr(q.earnings)}, net margin ${pct(q.earnings / q.revenue)}.`);
+        }
+        for (const q of fin.earnings?.earningsChart?.quarterly?.slice(-4) ?? []) {
+          if (q.actual != null && q.estimate != null)
+            lines.push(`Quarter ${q.date}: EPS ₹${Number(q.actual).toFixed(2)} versus analyst estimate ₹${Number(q.estimate).toFixed(2)} (surprise ${q.surprisePct}%).`);
+        }
+        const ratio = (label: string, v: unknown, asPct = true) =>
+          typeof v === "number" ? `${label} ${asPct ? pct(v) : v.toFixed(1)}.` : "";
+        lines.push(
+          [ratio("Revenue growth (year on year)", f.revenueGrowth), ratio("Earnings growth (year on year)", f.earningsGrowth),
+            ratio("Profit margin", f.profitMargins), ratio("Return on equity", f.returnOnEquity), ratio("Debt to equity", f.debtToEquity, false)]
+            .filter(Boolean).join(" "),
+        );
+        if (lines.some(Boolean)) {
+          docs.push({
+            id: `${c.symbol}-R1`, type: "results", company: c.symbol, source: "Yahoo Finance (reported financials)",
+            date: last.date, title: `${c.name} recent quarterly results and ratios`,
+            url: `https://finance.yahoo.com/quote/${t}/financials`, text: lines.filter(Boolean).join("\n\n"),
+          });
+        }
+      } catch {
+        /* fundamentals are optional */
+      }
+
       const filings = await nseAnnouncements(c.symbol);
       await sleep(800);
       const news = await googleNews(`"${c.query}" stock`, c.symbol, c.symbol);
