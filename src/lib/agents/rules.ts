@@ -39,7 +39,6 @@ function cite(passages: Passage[], docId: string, needle: RegExp): { passageId: 
 }
 
 const num = (s: string | undefined) => (s == null ? NaN : Number(s.replace(/,/g, "")));
-const fmt = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 
 /** Researcher: turn the evidence into scored, cited signals. */
 export function extractSignals(company: string, passages: Passage[], admitted: { doc: Doc; assessment: ItemAssessment }[]): Signal[] {
@@ -56,7 +55,7 @@ export function extractSignals(company: string, passages: Passage[], admitted: {
       const rel = (num(m[1]) - num(m[2])) / 100;
       signals.push({
         key: `mom${k}`, label: `${months} momentum vs NIFTY`, value: clamp(rel / 0.08, -1, 1), weight: w,
-        claim: { text: `${months} return of ${m[1]}% against ${m[2]}% for the NIFTY 50 (${fmt(rel)} relative).`, citations: [c] },
+        claim: { text: `${months[0].toUpperCase()}${months.slice(1)} return of ${m[1]}% against ${m[2]}% for the NIFTY 50, so it ${rel >= 0 ? "outperformed" : "lagged"} the index.`, citations: [c] },
       });
     }
   }
@@ -71,7 +70,7 @@ export function extractSignals(company: string, passages: Passage[], admitted: {
       const pos = (px - lo) / (hi - lo);
       signals.push({
         key: "range", label: "position in 52-week range", value: clamp((pos - 0.5) * 1.2, -0.6, 0.6), weight: 0.3,
-        claim: { text: `The price (₹${px.toFixed(2)}) sits ${(pos * 100).toFixed(0)}% of the way up its 52-week range.`, citations: [close, range] },
+        claim: { text: `The latest close of ₹${close.quote.match(/₹(\d+(?:\.\d+)?)/)?.[1]} is near the ${pos > 0.66 ? "top" : pos < 0.33 ? "bottom" : "middle"} of its 52-week range of ₹${range.quote.match(/₹(\d+(?:\.\d+)?)/)?.[1]} to ₹${range.quote.match(/to ₹(\d+(?:\.\d+)?)/)?.[1]}.`, citations: [close, range] },
       });
     }
   }
@@ -85,7 +84,7 @@ export function extractSignals(company: string, passages: Passage[], admitted: {
     signals.push({
       key: "eps", label: "earnings vs analyst estimates", value: clamp(avg / 0.1, -1, 1), weight: 0.8,
       claim: {
-        text: `Earnings ${avg >= 0 ? "beat" : "missed"} analyst estimates in the last ${surprises.length} quarter(s): surprises of ${surprises.map((m) => `${m[2]}%`).join(" and ")}.`,
+        text: `Earnings ${avg >= 0 ? "beat" : "missed"} analyst estimates on average in the latest quarters, with surprises of ${surprises.map((m) => `${m[2]}%`).join(" and ")}.`,
         citations: cs,
       },
     });
@@ -140,7 +139,7 @@ export function extractSignals(company: string, passages: Passage[], admitted: {
     signals.push({
       key: "news", label: "news tone", value: clamp(score * 2, -1, 1), weight: 0.6,
       claim: {
-        text: `Recent coverage from admitted sources is ${score > 0.1 ? "mostly positive" : score < -0.1 ? "mostly negative" : "mixed"} (${toned.filter((x) => x.t > 0).length} positive vs ${toned.filter((x) => x.t < 0).length} negative headlines).`,
+        text: `Recent coverage from admitted sources is ${score > 0.1 ? "mostly positive" : score < -0.1 ? "mostly negative" : "mixed"}, for example the headlines cited here.`,
         citations,
       },
     });
@@ -250,7 +249,8 @@ export function analyseCompanyRules(
 
   const pooled = poolLogOdds(debates.map((d) => d.probability), [1, 1, 1.5]);
   const supportRate = facts.length ? facts.filter((f) => f.supported).length / facts.length : 0;
-  const strength = clamp(Math.min(signals.length / 7, 1) * supportRate, 0, 1);
+  // Price, earnings and headline signals are weak predictors over 4 weeks, so strength is capped at 0.6.
+  const strength = clamp(0.6 * Math.min(signals.length / 7, 1) * supportRate, 0, 0.6);
   const p = calibrate(pooled, { evidenceStrength: 0.4 + 0.6 * strength, floor: 0.1 });
 
   const sorted = [...signals].sort((a, b) => b.value * b.weight - a.value * a.weight);
