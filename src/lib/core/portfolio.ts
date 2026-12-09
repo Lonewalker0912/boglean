@@ -51,7 +51,12 @@ export interface Scenario {
 export const DEFAULT_SCENARIOS: Scenario[] = [
   { name: "Market falls 10%", market: -0.1 },
   { name: "Market crash 20%", market: -0.2 },
-  { name: "RBI surprise rate hike", market: -0.05, sectors: { Banking: -0.06, Financials: -0.06, "Real Estate": -0.1, Auto: -0.04 } },
+  // Sector names follow Yahoo Finance's classification used in the snapshot.
+  {
+    name: "RBI surprise rate hike (+50 bps)",
+    market: -0.05,
+    sectors: { "Financial Services": -0.04, "Real Estate": -0.08, "Consumer Cyclical": -0.03, Utilities: -0.02, Technology: 0.01, Healthcare: 0.01 },
+  },
   { name: "Largest sector falls 25%", market: 0, sectors: {} }, // filled dynamically
 ];
 

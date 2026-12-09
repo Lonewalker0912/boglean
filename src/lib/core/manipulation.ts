@@ -52,6 +52,13 @@ const LOW_QUALITY = /\b(facebook|twitter|x\.com|telegram|whatsapp|instagram|yout
 
 export function credibility(doc: Doc, sourceOverrides: Record<string, number> = {}): number {
   if (sourceOverrides[doc.source] !== undefined) return sourceOverrides[doc.source];
+  // Live feed items can claim any type; a self-declared "filing" is only as good as its stated source.
+  if (doc.id.startsWith("LIVE-") && (doc.type === "filing" || doc.type === "results")) {
+    return /\b(nse|bse|sebi|exchange filing|stock exchange)\b/i.test(doc.source) ? 0.85 : 0.5;
+  }
+  if (doc.id.startsWith("LIVE-") && doc.type === "macro") {
+    return /\b(rbi|reserve bank|mospi|ministry|government|pib|sebi)\b/i.test(doc.source) ? 0.9 : REPUTABLE.test(doc.source) ? 0.8 : 0.5;
+  }
   if (doc.type === "news" || doc.type === "other") {
     if (LOW_QUALITY.test(doc.source)) return 0.25;
     if (REPUTABLE.test(doc.source)) return 0.8;
