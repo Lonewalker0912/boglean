@@ -257,7 +257,7 @@ function CompanySheet({ a, info, sources, live, from }: { a: CompanyAnalysis; in
               <b>{a.firewall.unverified.length}</b> were admitted as unverified (counted at half weight), and <b>{a.firewall.blocked.length}</b> were kept out.
             </p>
             {a.firewall.blocked.length === 0 ? (
-              <p className="rounded-xl bg-paper p-4 text-sm text-muted">Nothing was blocked for this company. Try the Shock test to see the firewall catch a rumour or a hidden instruction.</p>
+              <p className="rounded-xl bg-paper p-4 text-sm text-muted">Nothing was blocked for this company. Use Test it live to see the firewall catch a rumour or a hidden instruction.</p>
             ) : (
               <ul className="space-y-2">
                 {a.firewall.blocked.map((b) => (

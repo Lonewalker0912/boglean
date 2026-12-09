@@ -8,13 +8,13 @@ import type { Results } from "@/lib/results";
 import Desk, { type SourceMap } from "./Desk";
 import PortfolioPanel from "./PortfolioPanel";
 import ShockLab, { type FeedResult } from "./ShockLab";
-import { SignalStrip, pOut } from "./ui";
+import { pOut } from "./ui";
 
 type Meta = { asOf: string; index: { symbol: string; name: string }; sources: string[] };
 const VIEWS = [
   { id: "desk", label: "Research desk" },
   { id: "portfolio", label: "Portfolio" },
-  { id: "shock", label: "Shock test" },
+  { id: "shock", label: "Test it live" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
@@ -92,7 +92,7 @@ export default function Dashboard({ results, companies, sources, meta }: { resul
                 href={`#${v.id}`}
                 onClick={(e) => { e.preventDefault(); go(v.id); }}
                 aria-current={view === v.id ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === v.id ? "bg-ink text-white" : "text-muted hover:bg-line/60 hover:text-ink"}`}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === v.id ? "bg-ink text-white" : v.id === "shock" ? "bg-saffron-soft text-ink ring-1 ring-saffron hover:bg-saffron/40" : "text-muted hover:bg-line/60 hover:text-ink"}`}
               >
                 {v.label}
               </a>
@@ -107,23 +107,14 @@ export default function Dashboard({ results, companies, sources, meta }: { resul
 
       <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">
         {view === "desk" && (
-          <section className="mb-6 grid items-end gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink p-5 text-white md:p-6">
             <div>
-              <h1 className="font-display text-3xl leading-tight font-extrabold tracking-tight md:text-[2.6rem]">
-                Which big Indian stocks are likely to beat the market next month, and how sure can anyone be?
-              </h1>
-              <p className="mt-3 max-w-[70ch] text-[15px] text-muted">
-                Each company is researched from filings, results, prices and news, argued over by a bull, a bear and a skeptic, and given a probability.
-                Every claim links to its source, and rumours and planted instructions are filtered out before any analysis. {leaning} of {list.length} companies
-                show a real lean; the rest are too close to call.
-              </p>
+              <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Will these 16 Indian stocks beat the NIFTY 50 next month?</h1>
+              <p className="mt-1 text-[15px] text-white/75">{leaning} show a real lean. Every claim is sourced, and rumours are blocked.</p>
             </div>
-            <figure className="rounded-2xl border border-line bg-sheet p-4">
-              <SignalStrip p={0.6} size="lg" />
-              <figcaption className="mt-2 text-sm text-muted">
-                How to read a forecast: the dot is the chance of beating the NIFTY 50 over 4 weeks. Inside the hatched band it is too close to call.
-              </figcaption>
-            </figure>
+            <a href="#shock" onClick={(e) => { e.preventDefault(); go("shock"); }} className="rounded-xl bg-saffron px-5 py-3 font-semibold text-ink hover:brightness-95">
+              Test it live: add fake news or a rate hike
+            </a>
           </section>
         )}
 
