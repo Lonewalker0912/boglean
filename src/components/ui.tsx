@@ -26,8 +26,8 @@ export function SignalStrip({ p, size = "sm", from }: { p: number; size?: "sm" |
   const h = size === "lg" ? "h-3" : "h-2";
   const dot = size === "lg" ? "h-4 w-4" : "h-3 w-3";
   return (
-    <div className={`relative ${size === "lg" ? "w-full" : "w-28"}`} role="img" aria-label={`${pct(p)} chance to beat the NIFTY 50`}>
-      <div className={`relative ${h} rounded-full bg-line/60`}>
+    <div className={`relative ${size === "lg" ? "w-full" : "w-28"}`} role="img" aria-label={`${pct(p)} chance to beat the NIFTY 50: ${verdictOf(p).label.toLowerCase()}${from != null && Math.abs(from - p) > 0.002 ? `, was ${pct(from)}` : ""}`}>
+      <div className={`relative ${h} rounded-full bg-line/60`} aria-hidden="true">
         <div className="noise-band absolute inset-y-0" style={{ left: x(0.45), width: `calc(${x(0.55)} - ${x(0.45)})` }} />
         <div className="absolute inset-y-[-3px] w-px bg-ink/40" style={{ left: x(0.5) }} />
         {from != null && Math.abs(from - p) > 0.002 && (
@@ -39,7 +39,7 @@ export function SignalStrip({ p, size = "sm", from }: { p: number; size?: "sm" |
         />
       </div>
       {size === "lg" && (
-        <div className="mt-1.5 flex justify-between text-[11px] text-muted">
+        <div className="mt-1.5 flex justify-between text-xs text-muted" aria-hidden="true">
           <span>Trails market</span>
           <span>Too close to call</span>
           <span>Beats market</span>

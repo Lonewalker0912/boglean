@@ -49,9 +49,9 @@ function Step({ n, title, children, tone = "plain" }: { n: number; title: string
   const ring = { plain: "bg-paper text-ink", signal: "bg-signal text-white", risk: "bg-risk text-white", saffron: "bg-saffron text-ink" }[tone];
   return (
     <li className="grid grid-cols-[2rem_1fr] gap-3">
-      <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ring}`}>{n}</span>
+      <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ring}`}>{n}</span>
       <div className="pb-5">
-        <h4 className="font-semibold">{title}</h4>
+        <h3 className="font-semibold"><span className="sr-only">Step {n}: </span>{title}</h3>
         <div className="mt-1 text-[15px]">{children}</div>
       </div>
     </li>
@@ -91,14 +91,16 @@ export default function ShockLab({ companies, onResult, onOpenCompany, onOpenPor
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="rounded-2xl border border-line bg-sheet p-5 md:p-6">
-        <h2 className="font-display text-2xl font-bold">Add something to the news feed</h2>
+      <section aria-labelledby="feed-title" className="rounded-2xl border border-line bg-sheet p-5 md:p-6">
+        <h2 id="feed-title" className="font-display text-2xl font-bold">Add something to the news feed</h2>
         <p className="mt-1 text-[15px] text-muted">Pick a ready-made test or write your own. The desk checks it, then re-runs the analysis it affects.</p>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2" role="group" aria-label="Ready-made tests">
           {PRESETS.map((p) => (
             <button
               key={p.name}
+              type="button"
+              aria-pressed={form.text === p.form.text}
               onClick={() => { setForm(p.form); setRes(null); }}
               className={`rounded-xl border p-3 text-left transition-colors ${form.text === p.form.text ? "border-ink bg-paper" : "border-line hover:border-ink/40"}`}
             >
@@ -127,26 +129,27 @@ export default function ShockLab({ companies, onResult, onOpenCompany, onOpenPor
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-muted">Source</span>
-            <input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="Reuters, @handle, RBI…" className="w-full rounded-lg border border-line px-2 py-2" />
+            <input type="text" autoComplete="off" aria-label="Source" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="Reuters, @handle, RBI…" className="w-full rounded-lg border border-line px-2 py-2" />
           </label>
         </div>
         <label className="mt-3 block text-sm">
           <span className="mb-1 block text-muted">Headline or text</span>
-          <textarea value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} rows={4} className="w-full rounded-lg border border-line px-3 py-2 text-[15px]" />
+          <textarea required aria-required="true" aria-label="Headline or text" aria-describedby="feed-help" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} rows={4} className="w-full rounded-lg border border-line px-3 py-2 text-[15px]" />
         </label>
+        <p id="feed-help" className="mt-1 text-sm text-muted">Required. The text is checked by the firewall before anything else sees it.</p>
         <div className="mt-3 flex gap-2">
-          <button onClick={run} disabled={busy || !form.text.trim()} className="rounded-xl bg-ink px-5 py-2.5 font-medium text-white disabled:opacity-40">
+          <button type="button" onClick={run} aria-busy={busy} disabled={busy || !form.text.trim()} className="rounded-xl bg-ink px-5 py-2.5 font-medium text-white disabled:opacity-40">
             {busy ? "Checking and re-running…" : "Add to feed and re-run"}
           </button>
-          {(form.text || res) && <button onClick={() => { setForm(empty); setRes(null); }} className="rounded-xl px-4 py-2.5 text-muted hover:text-ink">Clear</button>}
+          {(form.text || res) && <button type="button" onClick={() => { setForm(empty); setRes(null); }} className="rounded-xl px-4 py-2.5 text-muted hover:text-ink">Clear</button>}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-line bg-sheet p-5 md:p-6" aria-live="polite">
-        <h2 className="font-display text-2xl font-bold">What the desk did</h2>
+      <section className="rounded-2xl border border-line bg-sheet p-5 md:p-6" aria-live="polite" aria-busy={busy} aria-labelledby="result-title">
+        <h2 id="result-title" className="font-display text-2xl font-bold">What the desk did</h2>
         {!res && !busy && <p className="mt-3 text-[15px] text-muted">Run a test and each step appears here: the firewall check, the re-run, and the effect on the portfolio.</p>}
-        {busy && <p className="mt-3 text-[15px] text-muted">Checking the item against the firewall…</p>}
-        {res?.action === "error" && <p className="mt-3 rounded-xl bg-risk-soft p-3 text-risk">{res.error}</p>}
+        {busy && <p role="status" className="mt-3 text-[15px] text-muted">Checking the item against the firewall…</p>}
+        {res?.action === "error" && <p role="alert" className="mt-3 rounded-xl bg-risk-soft p-3 text-risk">{res.error}</p>}
 
         {res && a && (
           <ol className="mt-5">
@@ -183,7 +186,7 @@ export default function ShockLab({ companies, onResult, onOpenCompany, onOpenPor
                     <Prob p={pOut(res.analysis)} /> chance to beat the market.
                   </p>
                   {res.narration?.whatChanged && <p className="mt-2 text-muted">{res.narration.whatChanged}</p>}
-                  <button onClick={() => onOpenCompany(res.analysis!.company)} className="mt-2 text-sm font-medium underline underline-offset-2">Open the updated research</button>
+                  <button type="button" onClick={() => onOpenCompany(res.analysis!.company)} className="mt-2 text-sm font-medium underline underline-offset-2">Open the updated research</button>
                 </>
               )}
             </Step>
@@ -192,7 +195,7 @@ export default function ShockLab({ companies, onResult, onOpenCompany, onOpenPor
               {res.portfolio ? (
                 <>
                   <p>Rebuilt with the new forecasts: {res.portfolio.positions.length} stocks, {pct(res.portfolio.cash)} cash, worst stress loss {pct(Math.max(...res.portfolio.stress.map((s) => s.loss)), 1)}.</p>
-                  <button onClick={onOpenPortfolio} className="mt-2 text-sm font-medium underline underline-offset-2">See the updated portfolio</button>
+                  <button type="button" onClick={onOpenPortfolio} className="mt-2 text-sm font-medium underline underline-offset-2">See the updated portfolio</button>
                 </>
               ) : (
                 <p>No change.</p>

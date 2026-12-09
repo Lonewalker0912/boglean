@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Sans, IBM_Plex_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 
@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: "Boglean: AI research desk for first-time investors",
   description: "Sourced, calibrated forecasts for Indian stocks that resist rumours and manipulation. Education, not investment advice.",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14213d" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

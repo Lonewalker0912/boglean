@@ -4,9 +4,9 @@
   --color-paper: #eef1f5;
   --color-sheet: #ffffff;
   --color-ink: #14213d;
-  --color-muted: #5b6478;
+  --color-muted: #4d5569;
   --color-line: #d6dce6;
-  --color-signal: #0f8a6a;
+  --color-signal: #0b7259;
   --color-signal-soft: #e3f3ee;
   --color-risk: #b4235a;
   --color-risk-soft: #f8e6ed;
@@ -25,7 +25,22 @@ body { font-family: var(--font-sans); font-feature-settings: "tnum" 1; }
   background-image: repeating-linear-gradient(135deg, rgb(20 33 61 / 0.13) 0 1px, transparent 1px 5px);
 }
 
-:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 2px; border-radius: 4px; box-shadow: 0 0 0 5px var(--color-ink); }
+
+/* Visible only to screen readers. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* "Skip to content" link: hidden until focused with the keyboard. */
+.skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 50; padding: .6rem 1rem; border-radius: .6rem; background: var(--color-ink); color: #fff; font-weight: 600; }
+.skip-link:focus { top: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (forced-colors: active) {
+  .noise-band { background: GrayText; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .dot-in { animation: dot-in 600ms cubic-bezier(.2,.7,.2,1) both; }

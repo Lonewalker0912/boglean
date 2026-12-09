@@ -1,5 +1,5 @@
 {
-  "name": "promptwaves",
+  "name": "boglean",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,7 +10,9 @@
     "test": "tsx --test tests/*.test.ts",
     "ingest": "tsx scripts/ingest.ts",
     "analyse": "tsx --env-file=.env.local scripts/analyse.ts",
-    "report": "tsx scripts/report.ts"
+    "report": "tsx scripts/report.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
@@ -29,5 +31,8 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

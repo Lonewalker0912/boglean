@@ -4,6 +4,8 @@ Built for **promptwaves** by jsmyn.labs (9–10 Dec 2026). Problem statement: **
 
 First-time investors in India decide from tips, hype and headlines. Boglean is a multi-agent research desk that reads live Indian market data, debates each company, commits to **calibrated probability forecasts**, **cites every claim** (checked in code), **keeps rumours and prompt injections out**, builds a **risk-managed paper portfolio**, and explains everything in **plain English and Hindi, with voice**.
 
+**Try it live: https://boglean.vercel.app** (click **Test it live** to add a rate hike, a fake fraud claim or a poisoned document and watch the desk re-run).
+
 > ⚠️ **Education, not investment advice.** All trades are simulated (paper trading only). Forecasts are probabilities and are often wrong. No returns are promised.
 
 ## How it meets the eight requirements
@@ -134,8 +136,26 @@ npm run ingest               # fetch a fresh data snapshot
 npm run analyse              # run the research desk over all companies
 npm run report               # write the results into this README
 npm run dev                  # http://localhost:3000
-npm test                     # unit tests for the firewall, citations, calibration and portfolio
+npm test                     # unit tests (firewall, citations, calibration, portfolio, rate shocks, UI)
+npm run check                # typecheck + lint (incl. accessibility rules) + tests
 ```
+
+## Testing and quality
+
+- **14 automated tests** (`node:test` via `tsx`) cover citation checking, prompt-injection and rumour detection, coordinated-hype clusters, calibration, portfolio limits and stress tests, rate-shock logic, feed-input sanitising, and accessible rendering of UI components.
+- `npm run check` runs typecheck, lint and tests in one command.
+- **Strict TypeScript**, ESLint with Next.js core-web-vitals rules, and `jsx-a11y` accessibility rules raised to errors.
+
+## Accessibility
+
+Boglean is built to WCAG 2.2 AA:
+
+- **Keyboard:** every control is a real button, link or form field. A "Skip to main content" link comes first, and focus moves to the new view when you switch sections. Company tabs follow the WAI-ARIA tabs pattern (arrow keys, Home and End).
+- **Screen readers:** landmarks (`header`, `nav`, `main`, `footer`) and a heading for every view. Every chart has a text alternative: signal strips read as "61% chance to beat the NIFTY 50: likely to beat the market, was 55%". The allocation bar lists every holding, and the portfolio table has a caption and header scopes. Live results are announced through `aria-live` regions, and errors use `role="alert"`.
+- **Not colour alone:** every verdict is also written out ("Likely to beat the market", "Quarantined", "Quote found in source"). Verified and dropped claims are labelled in text as well as by dot colour.
+- **Contrast and focus:** all text meets at least 4.5:1 contrast, and focus rings are thick, high-contrast and always visible.
+- **Motion and modes:** animation and smooth scrolling switch off under `prefers-reduced-motion`, and there is Windows High Contrast (`forced-colors`) support.
+- **Language:** Hindi text is marked `lang="hi"` and set in a proper Devanagari typeface. Every explanation can be heard aloud in English or Hindi.
 
 ## Disclaimer
 
