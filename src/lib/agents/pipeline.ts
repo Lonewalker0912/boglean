@@ -6,11 +6,23 @@ import { buildEvidence } from "./evidence";
 import { generateJSON } from "./llm";
 import { BASE_RULES, HORIZON_WEEKS, PERSONAS, debateSchema, judgeSchema, researchSchema } from "./prompts";
 
-interface Research { facts: Claim[]; manipulationNotes: string[] }
-interface Debate { argument: string; probability: number; claims: Claim[] }
+interface Research {
+  facts: Claim[];
+  manipulationNotes: string[];
+}
+interface Debate {
+  argument: string;
+  probability: number;
+  claims: Claim[];
+}
 interface Judge {
-  thesis: string; probability: number; evidenceStrength: number; keyRisks: string[];
-  claims: Claim[]; explainEnglish: string; explainHindi: string;
+  thesis: string;
+  probability: number;
+  evidenceStrength: number;
+  keyRisks: string[];
+  claims: Claim[];
+  explainEnglish: string;
+  explainHindi: string;
 }
 
 export interface DebateResult extends Omit<Debate, "claims"> {
@@ -53,7 +65,13 @@ export async function analyseCompany(company: string, name: string, corpus: Doc[
   const facts = checkClaims(research.facts ?? [], passages);
   const verifiedFacts = onlySupported(facts);
   const factBlock = verifiedFacts
-    .map((f, i) => `F${i + 1}. ${f.text} [${f.citations.filter((c) => c.status === "exact" || c.status === "fuzzy").map((c) => c.passageId).join(", ")}]`)
+    .map(
+      (f, i) =>
+        `F${i + 1}. ${f.text} [${f.citations
+          .filter((c) => c.status === "exact" || c.status === "fuzzy")
+          .map((c) => c.passageId)
+          .join(", ")}]`,
+    )
     .join("\n");
 
   // 2. Three debaters argue in parallel from the same verified facts + evidence.
@@ -68,7 +86,14 @@ export async function analyseCompany(company: string, name: string, corpus: Doc[
 
   // 3. Judge weighs the debate and writes the plain-language explanation.
   const debateBlock = debates
-    .map((d) => `${d.role.toUpperCase()} (p=${d.probability.toFixed(2)}): ${d.argument}\nSupported claims: ${onlySupported(d.claims).map((c) => c.text).join(" | ") || "none"}`)
+    .map(
+      (d) =>
+        `${d.role.toUpperCase()} (p=${d.probability.toFixed(2)}): ${d.argument}\nSupported claims: ${
+          onlySupported(d.claims)
+            .map((c) => c.text)
+            .join(" | ") || "none"
+        }`,
+    )
     .join("\n\n");
   const judge = await generateJSON<Judge>(
     `${BASE_RULES}\nYou are the JUDGE. Weigh the three analysts. Give more weight to claims that survived citation checking and to primary sources (filings, price data) than to news headlines. Be calibrated: a 70% call should be right about 70% of the time. Explanations must include that this is not investment advice.`,
@@ -86,19 +111,35 @@ export async function analyseCompany(company: string, name: string, corpus: Doc[
 
   const citations = allClaims.flatMap((c) => c.citations);
   return {
-    company, name, asOf: new Date().toISOString(),
+    company,
+    name,
+    asOf: new Date().toISOString(),
     forecast: {
-      company, direction: p >= 0.5 ? "outperform" : "underperform",
-      probability: p >= 0.5 ? p : 1 - p, horizonWeeks: HORIZON_WEEKS, thesis: judge.thesis,
-      claims: onlySupported(judgeClaims), rawProbability: judge.probability, pooledProbability: pooled, evidenceStrength: strength,
+      company,
+      direction: p >= 0.5 ? "outperform" : "underperform",
+      probability: p >= 0.5 ? p : 1 - p,
+      horizonWeeks: HORIZON_WEEKS,
+      thesis: judge.thesis,
+      claims: onlySupported(judgeClaims),
+      rawProbability: judge.probability,
+      pooledProbability: pooled,
+      evidenceStrength: strength,
     },
     facts,
     debate: debates,
     judge: { ...judge, claims: judgeClaims },
     firewall: {
       admitted: ev.admitted.length,
-      blocked: ev.blocked.map(({ doc, assessment }) => ({ id: doc.id, source: doc.source, title: doc.title, flags: assessment.flags, verdict: assessment.verdict })),
-      unverified: ev.admitted.filter((a) => a.assessment.verdict === "unverified").map(({ doc, assessment }) => ({ id: doc.id, source: doc.source, title: doc.title, flags: assessment.flags })),
+      blocked: ev.blocked.map(({ doc, assessment }) => ({
+        id: doc.id,
+        source: doc.source,
+        title: doc.title,
+        flags: assessment.flags,
+        verdict: assessment.verdict,
+      })),
+      unverified: ev.admitted
+        .filter((a) => a.assessment.verdict === "unverified")
+        .map(({ doc, assessment }) => ({ id: doc.id, source: doc.source, title: doc.title, flags: assessment.flags })),
       modelNotes: research.manipulationNotes ?? [],
     },
     citationStats: {

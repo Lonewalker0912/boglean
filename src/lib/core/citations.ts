@@ -3,7 +3,10 @@ import { normalize, numbers, tokens } from "./text";
 
 /** Split a document into paragraph-sized passages with stable ids. */
 export function toPassages(doc: Doc, maxChars = 900): Passage[] {
-  const paras = doc.text.split(/\n\s*\n|(?<=[.!?])\s{2,}/).map((p) => p.trim()).filter(Boolean);
+  const paras = doc.text
+    .split(/\n\s*\n|(?<=[.!?])\s{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   const out: Passage[] = [];
   let buf = "";
   const flush = () => {

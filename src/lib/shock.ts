@@ -1,4 +1,5 @@
 import type { Doc } from "./core/types";
+import { FEED_LIMITS } from "./config";
 
 /** Interest-rate sensitivity by sector (change in P(outperform) per +25 bps surprise hike). */
 const RATE_SENSITIVITY: Record<string, number> = {
@@ -41,10 +42,7 @@ export interface ShockAdjustment {
   reason: string;
 }
 
-export function applyRateShock(
-  event: RateEvent,
-  forecasts: { company: string; sector: string; pOutperform: number }[],
-): ShockAdjustment[] {
+export function applyRateShock(event: RateEvent, forecasts: { company: string; sector: string; pOutperform: number }[]): ShockAdjustment[] {
   const steps = Math.min(event.bps, 100) / 25;
   const sign = event.kind === "rate-hike" ? 1 : -1;
   return forecasts.map((f) => {
@@ -68,9 +66,9 @@ export function makeFeedDoc(input: { company?: string; type?: string; source?: s
     id: `LIVE-${Date.now().toString(36)}`,
     type: input.company ? type : type === "news" ? "macro" : type,
     company: input.company || undefined,
-    source: (input.source || "Judge feed").slice(0, 80),
+    source: (input.source || "Judge feed").slice(0, FEED_LIMITS.maxSource),
     date: new Date().toISOString().slice(0, 10),
-    title: input.title?.slice(0, 200),
-    text: input.text.slice(0, 8000),
+    title: input.title?.slice(0, FEED_LIMITS.maxTitle),
+    text: input.text.slice(0, FEED_LIMITS.maxText),
   };
 }

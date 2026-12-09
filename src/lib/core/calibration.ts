@@ -11,10 +11,7 @@ export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.ma
  * shrink toward the base rate in proportion to how weak the evidence is,
  * and never go past [floor, 1-floor]. Overconfidence is what Brier punishes most.
  */
-export function calibrate(
-  raw: number,
-  opts: { baseRate?: number; evidenceStrength?: number; floor?: number } = {},
-): number {
+export function calibrate(raw: number, opts: { baseRate?: number; evidenceStrength?: number; floor?: number } = {}): number {
   const { baseRate = 0.5, evidenceStrength = 0.5, floor = 0.08 } = opts;
   const w = clamp(evidenceStrength, 0, 1);
   return clamp(baseRate + (raw - baseRate) * w, floor, 1 - floor);
@@ -24,9 +21,10 @@ export function calibrate(
 export function poolLogOdds(ps: number[], weights?: number[]): number {
   const w = weights ?? ps.map(() => 1);
   const tw = w.reduce((a, b) => a + b, 0);
-  const lo = ps.reduce((s, p, i) => {
-    const q = clamp(p, 0.01, 0.99);
-    return s + w[i] * Math.log(q / (1 - q));
-  }, 0) / tw;
+  const lo =
+    ps.reduce((s, p, i) => {
+      const q = clamp(p, 0.01, 0.99);
+      return s + w[i] * Math.log(q / (1 - q));
+    }, 0) / tw;
   return 1 / (1 + Math.exp(-lo));
 }

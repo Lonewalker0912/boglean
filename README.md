@@ -142,9 +142,19 @@ npm run check                # typecheck + lint (incl. accessibility rules) + te
 
 ## Testing and quality
 
-- **14 automated tests** (`node:test` via `tsx`) cover citation checking, prompt-injection and rumour detection, coordinated-hype clusters, calibration, portfolio limits and stress tests, rate-shock logic, feed-input sanitising, and accessible rendering of UI components.
-- `npm run check` runs typecheck, lint and tests in one command.
-- **Strict TypeScript**, ESLint with Next.js core-web-vitals rules, and `jsx-a11y` accessibility rules raised to errors.
+- **29 automated tests** (`node:test` via `tsx`, about 83% line coverage with `npm run test:coverage`):
+  - the HTTP handlers end to end: blocked rumours, quarantined injections, RBI rate updates, company re-runs, and validation, size limits and rate limits
+  - the full engine on the real data snapshot: bounded probabilities, every citation verified, deterministic output
+  - property tests: 300 random portfolios never break the position, sector, cash or stress limits
+  - a no-look-ahead check on the backtest
+  - the firewall, citations, calibration, rate shocks and accessible UI rendering
+- **`npm run check`** runs typecheck, ESLint (Next.js rules plus `jsx-a11y` accessibility rules as errors), the Prettier format check and the tests.
+- **One config file** (`src/lib/config.ts`) holds every threshold, so the engine, portfolio and UI copy can never disagree.
+- See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the module map and design decisions, and **[SECURITY.md](SECURITY.md)** for the threat model.
+
+## Track record (walk-forward backtest)
+
+The **Track record** view replays the desk's price signals every week over the past year. It uses only prices known on each day, then checks whether each stock actually beat the NIFTY 50 over the following 4 weeks. It reports the Brier score against a coin flip, the directional hit rate and a calibration chart. The honest result is that price signals alone have no reliable 4-week edge. That is why the desk shrinks every forecast toward 50% and only buys when several kinds of evidence agree. Because of the shrinking, the Brier score stays close to the coin-flip mark.
 
 ## Accessibility
 

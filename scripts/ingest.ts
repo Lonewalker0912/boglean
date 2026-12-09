@@ -15,8 +15,16 @@ const OUT = "data/snapshot";
 const UA = { "user-agent": "Mozilla/5.0 (X11; Linux x86_64)", accept: "application/json,text/xml,*/*" };
 
 const decode = (s: string) =>
-  s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  s
+    .replace(/<!\[CDATA\[|\]\]>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 const iso = (d: string | number | Date) => new Date(d).toISOString().slice(0, 10);
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
@@ -31,8 +39,14 @@ async function googleNews(query: string, company: string | undefined, prefix: st
     const source = get("source") || "Google News";
     const title = get("title").replace(new RegExp(`\\s+-\\s+${source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "");
     return {
-      id: `${prefix}-N${i + 1}`, type: "news" as const, company, source,
-      date: iso(get("pubDate") || Date.now()), title, text: title, url: get("link"),
+      id: `${prefix}-N${i + 1}`,
+      type: "news" as const,
+      company,
+      source,
+      date: iso(get("pubDate") || Date.now()),
+      title,
+      text: title,
+      url: get("link"),
     };
   });
 }
@@ -45,7 +59,10 @@ async function nseAnnouncements(symbol: string, max = 20): Promise<Doc[]> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows: any[] = await res.json();
     return rows.slice(0, max).map((r, i) => ({
-      id: `${symbol}-F${i + 1}`, type: "filing" as const, company: symbol, source: "NSE corporate announcement",
+      id: `${symbol}-F${i + 1}`,
+      type: "filing" as const,
+      company: symbol,
+      source: "NSE corporate announcement",
       date: iso(Date.parse(r.an_dt?.replace(/-/g, " ")) || Date.now()),
       title: r.desc ?? "Announcement",
       text: [r.desc, r.attchmntText].filter(Boolean).join("\n\n"),
@@ -85,18 +102,32 @@ async function main() {
       const ret = (arr: number[], n: number) => (arr.length > n ? arr[arr.length - 1] / arr[arr.length - 1 - n] - 1 : NaN);
       const sector = summary.assetProfile?.sector ?? "Other";
       const info = {
-        symbol: c.symbol, name: c.name, sector, industry: summary.assetProfile?.industry ?? "",
-        price: quote.regularMarketPrice, currency: quote.currency, marketCap: quote.marketCap,
-        pe: quote.trailingPE ?? null, high52: quote.fiftyTwoWeekHigh, low52: quote.fiftyTwoWeekLow,
-        ret1m: ret(closes, 21), ret3m: ret(closes, 63), ret12m: ret(closes, 250),
-        idxRet1m: ret(idxCloses, 21), idxRet3m: ret(idxCloses, 63),
+        symbol: c.symbol,
+        name: c.name,
+        sector,
+        industry: summary.assetProfile?.industry ?? "",
+        price: quote.regularMarketPrice,
+        currency: quote.currency,
+        marketCap: quote.marketCap,
+        pe: quote.trailingPE ?? null,
+        high52: quote.fiftyTwoWeekHigh,
+        low52: quote.fiftyTwoWeekLow,
+        ret1m: ret(closes, 21),
+        ret3m: ret(closes, 63),
+        ret12m: ret(closes, 250),
+        idxRet1m: ret(idxCloses, 21),
+        idxRet3m: ret(idxCloses, 63),
       };
       companies.push(info);
 
       // A generated, citable fact sheet built only from the price data above.
       const last = series[series.length - 1];
       docs.push({
-        id: `${c.symbol}-P1`, type: "price", company: c.symbol, source: "Yahoo Finance (computed)", date: last.date,
+        id: `${c.symbol}-P1`,
+        type: "price",
+        company: c.symbol,
+        source: "Yahoo Finance (computed)",
+        date: last.date,
         title: `${c.name} price and valuation snapshot`,
         url: `https://finance.yahoo.com/quote/${t}`,
         text: [
@@ -107,7 +138,9 @@ async function main() {
           `52-week range ₹${info.low52?.toFixed?.(2)} to ₹${info.high52?.toFixed?.(2)}.`,
           info.pe ? `Trailing P/E ${info.pe.toFixed(1)}.` : "",
           `Sector ${sector}${info.industry ? `, industry ${info.industry}` : ""}.`,
-        ].filter(Boolean).join("\n\n"),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       });
 
       // Quarterly results and ratios as a citable "results" document (₹ crore = 1e7).
@@ -117,24 +150,38 @@ async function main() {
         const cr = (x: number) => `₹${Math.round(x / 1e7).toLocaleString("en-IN")} crore`;
         const lines: string[] = [];
         for (const q of fin.earnings?.financialsChart?.quarterly?.slice(-4) ?? []) {
-          lines.push(`Quarter ${q.date} (fiscal ${q.fiscalQuarter}): revenue ${cr(q.revenue)}, net profit ${cr(q.earnings)}, net margin ${pct(q.earnings / q.revenue)}.`);
+          lines.push(
+            `Quarter ${q.date} (fiscal ${q.fiscalQuarter}): revenue ${cr(q.revenue)}, net profit ${cr(q.earnings)}, net margin ${pct(q.earnings / q.revenue)}.`,
+          );
         }
         for (const q of fin.earnings?.earningsChart?.quarterly?.slice(-4) ?? []) {
           if (q.actual != null && q.estimate != null)
-            lines.push(`Quarter ${q.date}: EPS ₹${Number(q.actual).toFixed(2)} versus analyst estimate ₹${Number(q.estimate).toFixed(2)} (surprise ${q.surprisePct}%).`);
+            lines.push(
+              `Quarter ${q.date}: EPS ₹${Number(q.actual).toFixed(2)} versus analyst estimate ₹${Number(q.estimate).toFixed(2)} (surprise ${q.surprisePct}%).`,
+            );
         }
-        const ratio = (label: string, v: unknown, asPct = true) =>
-          typeof v === "number" ? `${label} ${asPct ? pct(v) : v.toFixed(1)}.` : "";
+        const ratio = (label: string, v: unknown, asPct = true) => (typeof v === "number" ? `${label} ${asPct ? pct(v) : v.toFixed(1)}.` : "");
         lines.push(
-          [ratio("Revenue growth (year on year)", f.revenueGrowth), ratio("Earnings growth (year on year)", f.earningsGrowth),
-            ratio("Profit margin", f.profitMargins), ratio("Return on equity", f.returnOnEquity), ratio("Debt to equity", f.debtToEquity, false)]
-            .filter(Boolean).join(" "),
+          [
+            ratio("Revenue growth (year on year)", f.revenueGrowth),
+            ratio("Earnings growth (year on year)", f.earningsGrowth),
+            ratio("Profit margin", f.profitMargins),
+            ratio("Return on equity", f.returnOnEquity),
+            ratio("Debt to equity", f.debtToEquity, false),
+          ]
+            .filter(Boolean)
+            .join(" "),
         );
         if (lines.some(Boolean)) {
           docs.push({
-            id: `${c.symbol}-R1`, type: "results", company: c.symbol, source: "Yahoo Finance (reported financials)",
-            date: last.date, title: `${c.name} recent quarterly results and ratios`,
-            url: `https://finance.yahoo.com/quote/${t}/financials`, text: lines.filter(Boolean).join("\n\n"),
+            id: `${c.symbol}-R1`,
+            type: "results",
+            company: c.symbol,
+            source: "Yahoo Finance (reported financials)",
+            date: last.date,
+            title: `${c.name} recent quarterly results and ratios`,
+            url: `https://finance.yahoo.com/quote/${t}/financials`,
+            text: lines.filter(Boolean).join("\n\n"),
           });
         }
       } catch {
@@ -158,11 +205,22 @@ async function main() {
     await sleep(500);
   }
 
-  writeFileSync(`${OUT}/meta.json`, JSON.stringify({ asOf, index: INDEX, sources: [
-    "Yahoo Finance via yahoo-finance2 (prices, profile, valuation)",
-    "NSE corporate announcements (nseindia.com)",
-    "Google News RSS (headlines; each links to the original publisher)",
-  ] }, null, 2));
+  writeFileSync(
+    `${OUT}/meta.json`,
+    JSON.stringify(
+      {
+        asOf,
+        index: INDEX,
+        sources: [
+          "Yahoo Finance via yahoo-finance2 (prices, profile, valuation)",
+          "NSE corporate announcements (nseindia.com)",
+          "Google News RSS (headlines; each links to the original publisher)",
+        ],
+      },
+      null,
+      2,
+    ),
+  );
   writeFileSync(`${OUT}/companies.json`, JSON.stringify(companies, null, 2));
   writeFileSync(`${OUT}/prices.json`, JSON.stringify(prices));
   writeFileSync(`${OUT}/docs.json`, JSON.stringify(docs, null, 1));

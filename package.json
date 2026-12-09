@@ -12,14 +12,18 @@
     "analyse": "tsx --env-file=.env.local scripts/analyse.ts",
     "report": "tsx scripts/report.ts",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "test:coverage": "tsx --test --experimental-test-coverage tests/*.test.ts",
+    "format": "prettier --write src tests scripts",
+    "format:check": "prettier --check src tests scripts"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "yahoo-finance2": "^3.15.4"
+    "yahoo-finance2": "^3.15.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -28,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "prettier": "^3.10.2",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

@@ -21,6 +21,6 @@ test("accessibility: the signal strip has a text alternative and hides its decor
 });
 
 test("accessibility: tags render readable text, not colour alone", () => {
-  const html = renderToStaticMarkup(createElement(Tag, { tone: "saffron", children: "Quarantined" }));
+  const html = renderToStaticMarkup(createElement(Tag, { tone: "saffron" }, "Quarantined"));
   assert.match(html, />Quarantined</);
 });

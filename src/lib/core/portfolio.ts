@@ -1,4 +1,5 @@
 import type { Forecast } from "./types";
+import { PORTFOLIO_RULES } from "../config";
 
 export interface Constraints {
   maxPosition: number; // max weight per stock
@@ -8,13 +9,7 @@ export interface Constraints {
   maxStressLoss: number; // worst stress scenario may lose at most this
 }
 
-export const DEFAULT_CONSTRAINTS: Constraints = {
-  maxPosition: 0.1,
-  maxSector: 0.3,
-  minCash: 0.1,
-  minEdge: 0.05,
-  maxStressLoss: 0.15,
-};
+export const DEFAULT_CONSTRAINTS: Constraints = { ...PORTFOLIO_RULES };
 
 export interface AssetInfo {
   sector: string;

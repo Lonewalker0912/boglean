@@ -39,7 +39,10 @@ async function main() {
 
   const analyses = Object.values(existing);
   const assets = assetInfo();
-  const portfolio = buildPortfolio(analyses.map((a) => a.forecast), assets);
+  const portfolio = buildPortfolio(
+    analyses.map((a) => a.forecast),
+    assets,
+  );
 
   // Look-back check of the chosen weights over the last ~6 months (illustrative only, not a forecast).
   const window = 126;

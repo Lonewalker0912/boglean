@@ -8,7 +8,10 @@ const name = (s: string) => companies.find((c) => c.symbol === s);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const list = Object.values(r.companies) as any[];
-list.sort((a, b) => b.forecast.probability * (b.forecast.direction === "outperform" ? 1 : -1) - a.forecast.probability * (a.forecast.direction === "outperform" ? 1 : -1));
+list.sort(
+  (a, b) =>
+    b.forecast.probability * (b.forecast.direction === "outperform" ? 1 : -1) - a.forecast.probability * (a.forecast.direction === "outperform" ? 1 : -1),
+);
 const cites = list.reduce((s, a) => [s[0] + a.citationStats.verified, s[1] + a.citationStats.total], [0, 0]);
 const blocked = list.reduce((s, a) => s + a.firewall.blocked.length, 0);
 
@@ -21,7 +24,10 @@ const lines = [
   "",
   "| Company | Sector | Call | Probability | Evidence strength | Citations verified |",
   "|---|---|---|---|---|---|",
-  ...list.map((a) => `| ${a.company} (${name(a.company)?.name ?? ""}) | ${name(a.company)?.sector ?? ""} | ${a.forecast.direction} | ${pct(a.forecast.probability)} | ${pct(a.forecast.evidenceStrength)} | ${a.citationStats.verified}/${a.citationStats.total} |`),
+  ...list.map(
+    (a) =>
+      `| ${a.company} (${name(a.company)?.name ?? ""}) | ${name(a.company)?.sector ?? ""} | ${a.forecast.direction} | ${pct(a.forecast.probability)} | ${pct(a.forecast.evidenceStrength)} | ${a.citationStats.verified}/${a.citationStats.total} |`,
+  ),
   "",
   "### Paper portfolio",
   "",

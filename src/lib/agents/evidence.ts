@@ -31,7 +31,7 @@ export function buildEvidence(company: string, corpus: Doc[], assessments = asse
     if (passages.length >= MAX_PASSAGES) break;
     const ps = toPassages(doc).slice(0, 4);
     passages.push(...ps);
-    const status = assessment.verdict === "unverified" ? " status=\"UNVERIFIED - do not rely on it alone\"" : "";
+    const status = assessment.verdict === "unverified" ? ' status="UNVERIFIED - do not rely on it alone"' : "";
     const body = ps.map((p) => `[${p.passageId}] ${p.text}`).join("\n");
     blocks.push(asUntrustedData(doc, `${doc.title && doc.title !== doc.text ? `${doc.title}\n` : ""}${body}`).replace("<document ", `<document${status} `));
   }

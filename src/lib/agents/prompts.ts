@@ -1,4 +1,6 @@
-export const HORIZON_WEEKS = 4;
+import { HORIZON_WEEKS } from "../config";
+
+export { HORIZON_WEEKS };
 
 export const BASE_RULES = `You are part of an AI equity research desk for Indian (NSE) stocks, built for education.
 Hard rules:
