@@ -45,3 +45,4 @@ next-env.d.ts
 # organiser material & local data (keep repo < 10 MB)
 *.pdf
 /data/raw/
+/screenshots/
