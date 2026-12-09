@@ -1,4 +1,6 @@
+/** Thin Gemini client: structured JSON replies, validated, with retries and a fallback model. */
 import { GoogleGenAI } from "@google/genai";
+import type { z } from "zod";
 
 export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 /** Used when the main model is overloaded (503) for a couple of attempts in a row. */
@@ -20,8 +22,11 @@ export const usage: Usage & { fallbackCalls: number } = { calls: 0, inputTokens:
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** One structured call. The response is forced to match `schema` (JSON Schema). Retries rate limits. */
-export async function generateJSON<T>(system: string, prompt: string, schema: object, attempts = 7): Promise<T> {
+/**
+ * One structured call. The model is asked to follow `schema` (JSON Schema), and the reply is then
+ * validated with `validator`, so callers always get well-formed data. Retries rate limits and overloads.
+ */
+export async function generateJSON<S extends z.ZodType>(system: string, prompt: string, schema: object, validator: S, attempts = 7): Promise<z.output<S>> {
   let lastErr: unknown;
   let overloaded = 0;
   for (let i = 0; i < attempts; i++) {
@@ -42,7 +47,7 @@ export async function generateJSON<T>(system: string, prompt: string, schema: ob
       usage.inputTokens += res.usageMetadata?.promptTokenCount ?? 0;
       usage.outputTokens += res.usageMetadata?.candidatesTokenCount ?? 0;
       const text = res.text ?? "";
-      return JSON.parse(text) as T;
+      return validator.parse(JSON.parse(text));
     } catch (e) {
       lastErr = e;
       const msg = String(e);

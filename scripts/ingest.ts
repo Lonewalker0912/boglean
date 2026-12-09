@@ -8,8 +8,7 @@ import YahooFinance from "yahoo-finance2";
 import type { Doc } from "../src/lib/core/types";
 import { INDEX, MACRO_QUERIES, UNIVERSE } from "./universe";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const yf = new (YahooFinance as any)({ suppressNotices: ["yahooSurvey"] });
+const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const OUT = "data/snapshot";
 const UA = { "user-agent": "Mozilla/5.0 (X11; Linux x86_64)", accept: "application/json,text/xml,*/*" };
@@ -26,6 +25,9 @@ const decode = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 const iso = (d: string | number | Date) => new Date(d).toISOString().slice(0, 10);
+/** Daily closes, skipping days without a close. */
+const toCloses = (quotes: { date: Date; close?: number | null }[]) =>
+  quotes.filter((q): q is { date: Date; close: number } => q.close != null).map((q) => ({ date: iso(q.date), close: q.close }));
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 async function googleNews(query: string, company: string | undefined, prefix: string, days = 30, max = 15): Promise<Doc[]> {
@@ -51,19 +53,35 @@ async function googleNews(query: string, company: string | undefined, prefix: st
   });
 }
 
+/** The fields we use from Yahoo's financialData and earnings modules (read without schema validation). */
+interface FinancialSummary {
+  financialData?: Record<string, unknown>;
+  earnings?: {
+    financialsChart?: { quarterly?: { date: string; fiscalQuarter?: string; revenue: number; earnings: number }[] };
+    earningsChart?: { quarterly?: { date: string; actual?: number | null; estimate?: number | null; surprisePct?: number | string }[] };
+  };
+}
+
+/** The fields we use from NSE's corporate-announcements API. */
+interface NseAnnouncement {
+  an_dt?: string;
+  desc?: string;
+  attchmntText?: string;
+  attchmntFile?: string;
+}
+
 async function nseAnnouncements(symbol: string, max = 20): Promise<Doc[]> {
   const url = `https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=${encodeURIComponent(symbol)}`;
   try {
     const res = await fetch(url, { headers: UA });
     if (!res.ok) return [];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rows: any[] = await res.json();
+    const rows = (await res.json()) as NseAnnouncement[];
     return rows.slice(0, max).map((r, i) => ({
       id: `${symbol}-F${i + 1}`,
       type: "filing" as const,
       company: symbol,
       source: "NSE corporate announcement",
-      date: iso(Date.parse(r.an_dt?.replace(/-/g, " ")) || Date.now()),
+      date: iso(Date.parse(r.an_dt?.replace(/-/g, " ") ?? "") || Date.now()),
       title: r.desc ?? "Announcement",
       text: [r.desc, r.attchmntText].filter(Boolean).join("\n\n"),
       url: r.attchmntFile || `https://www.nseindia.com/get-quotes/equity?symbol=${symbol}`,
@@ -82,8 +100,7 @@ async function main() {
   const docs: Doc[] = [];
 
   const idx = await yf.chart(INDEX.symbol, { period1, interval: "1d" });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  prices[INDEX.symbol] = idx.quotes.filter((q: any) => q.close).map((q: any) => ({ date: iso(q.date), close: q.close }));
+  prices[INDEX.symbol] = toCloses(idx.quotes);
   const idxCloses = prices[INDEX.symbol].map((p) => p.close);
 
   for (const c of UNIVERSE) {
@@ -93,19 +110,18 @@ async function main() {
       const [chart, quote, summary] = await Promise.all([
         yf.chart(t, { period1, interval: "1d" }),
         yf.quote(t),
-        yf.quoteSummary(t, { modules: ["assetProfile"] }).catch(() => ({})),
+        yf.quoteSummary(t, { modules: ["assetProfile"] }).catch(() => null),
       ]);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const series = chart.quotes.filter((q: any) => q.close).map((q: any) => ({ date: iso(q.date), close: q.close }));
+      const series = toCloses(chart.quotes);
       prices[c.symbol] = series;
-      const closes = series.map((p: { close: number }) => p.close);
+      const closes = series.map((p) => p.close);
       const ret = (arr: number[], n: number) => (arr.length > n ? arr[arr.length - 1] / arr[arr.length - 1 - n] - 1 : NaN);
-      const sector = summary.assetProfile?.sector ?? "Other";
+      const sector = summary?.assetProfile?.sector ?? "Other";
       const info = {
         symbol: c.symbol,
         name: c.name,
         sector,
-        industry: summary.assetProfile?.industry ?? "",
+        industry: summary?.assetProfile?.industry ?? "",
         price: quote.regularMarketPrice,
         currency: quote.currency,
         marketCap: quote.marketCap,
@@ -145,8 +161,8 @@ async function main() {
 
       // Quarterly results and ratios as a citable "results" document (₹ crore = 1e7).
       try {
-        const fin = await yf.quoteSummary(t, { modules: ["financialData", "earnings"] }, { validateResult: false });
-        const f = fin.financialData ?? {};
+        const fin = (await yf.quoteSummary(t, { modules: ["financialData", "earnings"] }, { validateResult: false })) as FinancialSummary;
+        const f: Record<string, unknown> = fin.financialData ?? {};
         const cr = (x: number) => `₹${Math.round(x / 1e7).toLocaleString("en-IN")} crore`;
         const lines: string[] = [];
         for (const q of fin.earnings?.financialsChart?.quarterly?.slice(-4) ?? []) {

@@ -5,7 +5,7 @@
  *  3. Company items: the rule engine re-runs that company instantly, and one optional model call
  *     explains the change in plain words (skipped if no key or on any failure).
  */
-import { analyseCompanyRules } from "./agents/rules";
+import { analyseCompanyRules, explain, rankSignals } from "./agents/rules";
 import { narrateChange } from "./agents/narrate";
 import type { CompanyAnalysis } from "./agents/pipeline";
 import type { FeedItemInput } from "./api/schemas";
@@ -19,10 +19,16 @@ import { applyRateShock, detectRateEvent, makeFeedDoc, type RateEvent, type Shoc
 const pOut = (f: Forecast) => (f.direction === "outperform" ? f.probability : 1 - f.probability);
 
 type Base = { item: Doc; assessment: ItemAssessment };
+
+/** A company's forecast after a market-wide event, with its explanations rewritten to match. */
+export interface MacroAdjustment extends ShockAdjustment {
+  explainEnglish: string;
+  explainHindi: string;
+}
 export type FeedOutcome =
   | (Base & { action: "blocked"; message: string })
   | (Base & { action: "noted"; message: string })
-  | (Base & { action: "macro-update"; event: RateEvent; adjustments: ShockAdjustment[]; portfolio: Portfolio })
+  | (Base & { action: "macro-update"; event: RateEvent; adjustments: MacroAdjustment[]; portfolio: Portfolio })
   | (Base & {
       action: "reanalysed";
       before: Forecast | null;
@@ -66,10 +72,17 @@ export async function processFeedItem(input: FeedItemInput): Promise<FeedOutcome
           : "Market-wide item admitted to the feed. No rule-based impact detected; it will inform the next full research run.",
       };
     }
-    const adjustments = applyRateShock(
+    const sectorOf = (s: string) => companies.find((c) => c.symbol === s)?.sector ?? "Other";
+    const shocked = applyRateShock(
       event,
-      base.map((a) => ({ company: a.company, sector: companies.find((c) => c.symbol === a.company)?.sector ?? "Other", pOutperform: pOut(a.forecast) })),
+      base.map((a) => ({ company: a.company, sector: sectorOf(a.company), pOutperform: pOut(a.forecast) })),
     );
+    const adjustments: MacroAdjustment[] = shocked.map((adj) => {
+      const a = results.companies[adj.company];
+      const { top, weakest } = rankSignals(a?.signals ?? []);
+      const ex = explain(a?.name ?? adj.company, adj.sector, adj.after, top, weakest);
+      return { ...adj, explainEnglish: `${adj.reason} ${ex.en}`, explainHindi: ex.hi };
+    });
     const updated: Forecast[] = base.map((a) => {
       const adj = adjustments.find((x) => x.company === a.company)!;
       return { ...a.forecast, direction: adj.after >= 0.5 ? "outperform" : "underperform", probability: adj.after >= 0.5 ? adj.after : 1 - adj.after };

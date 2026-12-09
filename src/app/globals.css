@@ -12,6 +12,9 @@
   --color-risk-soft: #f8e6ed;
   --color-saffron: #f2b705;
   --color-saffron-soft: #fdf4d6;
+  /* Chart series (validated for colour-blind separation): the company, and the NIFTY 50. */
+  --color-series-1: #2f5bb7;
+  --color-series-2: #c2410c;
   --font-display: var(--font-display), ui-sans-serif, system-ui;
   --font-sans: var(--font-plex), var(--font-deva), ui-sans-serif, system-ui;
 }

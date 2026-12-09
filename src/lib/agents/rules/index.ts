@@ -12,11 +12,11 @@ import { HORIZON_WEEKS, PROBABILITY_FLOOR } from "../../config";
 import { buildEvidence } from "../evidence";
 import type { CompanyAnalysis } from "../pipeline";
 import { debate } from "./debate";
-import { explain } from "./explain";
+import { explain, rankSignals } from "./explain";
 import { SIGNAL_KINDS, extractSignals } from "./signals";
 
 export { debate, toProb } from "./debate";
-export { explain } from "./explain";
+export { explain, rankSignals } from "./explain";
 export { extractSignals, momentumScore, rangeScore, type Signal } from "./signals";
 
 /**
@@ -62,12 +62,7 @@ export function analyseCompanyRules(
   const strength = evidenceStrength(signals.length, supportRate);
   const p = calibrate(pooled, { evidenceStrength: 0.4 + 0.6 * strength, floor: PROBABILITY_FLOOR });
 
-  const sorted = [...signals].sort((a, b) => b.value * b.weight - a.value * a.weight);
-  const top = sorted.filter((s) => s.value > 0.05).slice(0, 2);
-  const weakest = sorted
-    .filter((s) => s.value < -0.05)
-    .reverse()
-    .slice(0, 2);
+  const { top, weakest } = rankSignals(signals);
   const ex = explain(name, sector, p, top, weakest);
   const thesis =
     `Net of all signals the desk leans ${p >= 0.5 ? "positive" : "negative"} but with low conviction (${Math.round(p * 100)}% to beat the NIFTY 50). ${

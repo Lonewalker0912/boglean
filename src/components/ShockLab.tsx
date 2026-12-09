@@ -1,24 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { CompanyAnalysis } from "@/lib/agents/pipeline";
-import type { Forecast } from "@/lib/core/types";
-import type { Portfolio } from "@/lib/core/portfolio";
+import type { FeedOutcome } from "@/lib/feed";
 import type { CompanyInfo } from "@/lib/data";
 import { describeFlags } from "./Desk";
 import { Prob, Tag, pOut, pct } from "./ui";
 
-export type FeedResult = {
-  action: "blocked" | "noted" | "macro-update" | "reanalysed" | "error";
-  message?: string;
-  error?: string;
-  assessment?: { verdict: string; flags: string[]; credibility: number; corroboratedBy: string[] };
-  adjustments?: { company: string; sector: string; before: number; after: number; reason: string }[];
-  before?: Forecast | null;
-  analysis?: CompanyAnalysis;
-  narration?: { whatChanged: string } | null;
-  portfolio?: Portfolio;
-};
+/** What the browser receives from POST /api/feed. */
+export type FeedResult = Exclude<FeedOutcome, { action: "error" }> | { action: "error"; error: string };
+type Admitted = Exclude<FeedResult, { action: "error" }>;
+type Form = { company: string; type: string; source: string; text: string };
 
 const PRESETS = [
   {
@@ -63,10 +54,10 @@ const PRESETS = [
   },
 ];
 
-const empty = { company: "", type: "news", source: "", text: "" };
+const empty: Form = { company: "", type: "news", source: "", text: "" };
 
-function Step({ n, title, children, tone = "plain" }: { n: number; title: string; children: React.ReactNode; tone?: "plain" | "signal" | "risk" | "saffron" }) {
-  const ring = { plain: "bg-paper text-ink", signal: "bg-signal text-white", risk: "bg-risk text-white", saffron: "bg-saffron text-ink" }[tone];
+function Step({ n, title, children, tone = "plain" }: { n: number; title: string; children: React.ReactNode; tone?: "plain" | "signal" | "saffron" }) {
+  const ring = { plain: "bg-paper text-ink", signal: "bg-signal text-white", saffron: "bg-saffron text-ink" }[tone];
   return (
     <li className="grid grid-cols-[2rem_1fr] gap-3">
       <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ring}`}>
@@ -83,6 +74,101 @@ function Step({ n, title, children, tone = "plain" }: { n: number; title: string
   );
 }
 
+/** The three steps the desk took for one feed item: firewall, re-run, portfolio. */
+function Steps({ res, onOpenCompany, onOpenPortfolio }: { res: Admitted; onOpenCompany: (s: string) => void; onOpenPortfolio: () => void }) {
+  const a = res.assessment;
+  const blocked = res.action === "blocked";
+  const injection = a.flags.some((f) => f.startsWith("injection:"));
+  const portfolio = res.action === "macro-update" || res.action === "reanalysed" ? res.portfolio : null;
+  return (
+    <ol className="mt-5">
+      <Step n={1} title="Firewall check" tone={a.verdict === "trusted" && !blocked ? "signal" : "saffron"}>
+        <p>
+          {blocked ? (
+            <Tag tone="saffron">Quarantined</Tag>
+          ) : a.verdict === "trusted" ? (
+            <Tag tone="signal">Admitted</Tag>
+          ) : (
+            <Tag tone="saffron">Admitted as unverified</Tag>
+          )}{" "}
+          <span className="text-muted">Source credibility {pct(a.credibility)}.</span>
+        </p>
+        {a.flags.length > 0 && <p className="mt-1">Found: {describeFlags(a.flags)}.</p>}
+        {a.corroboratedBy.length > 0 && <p className="mt-1 text-muted">Confirmed by {a.corroboratedBy.length} independent source(s).</p>}
+      </Step>
+
+      <Step
+        n={2}
+        title={blocked ? "Analysis left unchanged" : res.action === "noted" ? "Noted, no re-run" : "Re-run"}
+        tone={blocked || res.action === "noted" ? "plain" : "signal"}
+      >
+        {blocked && (
+          <p>
+            {injection
+              ? "The item never reached any AI model, so its hidden instruction had nothing to act on."
+              : "Until a filing or a second reputable outlet confirms it, the claim does not move any forecast."}
+          </p>
+        )}
+        {res.action === "noted" && <p>{res.message}</p>}
+        {res.action === "macro-update" && <MacroMoves adjustments={res.adjustments} />}
+        {res.action === "reanalysed" && (
+          <>
+            <p>
+              {res.analysis.name}:{" "}
+              {res.before && (
+                <span className="text-muted">{pct(res.before.direction === "outperform" ? res.before.probability : 1 - res.before.probability)} to </span>
+              )}
+              <Prob p={pOut(res.analysis)} /> chance to beat the market.
+            </p>
+            {res.narration?.whatChanged && <p className="mt-2 text-muted">{res.narration.whatChanged}</p>}
+            <button type="button" onClick={() => onOpenCompany(res.analysis.company)} className="mt-2 text-sm font-medium underline underline-offset-2">
+              Open the updated research
+            </button>
+          </>
+        )}
+      </Step>
+
+      <Step n={3} title="Portfolio" tone={portfolio ? "signal" : "plain"}>
+        {portfolio ? (
+          <>
+            <p>
+              Rebuilt with the new forecasts: {portfolio.positions.length} stocks, {pct(portfolio.cash)} cash, worst stress loss{" "}
+              {pct(Math.max(...portfolio.stress.map((s) => s.loss)), 1)}.
+            </p>
+            <button type="button" onClick={onOpenPortfolio} className="mt-2 text-sm font-medium underline underline-offset-2">
+              See the updated portfolio
+            </button>
+          </>
+        ) : (
+          <p>No change.</p>
+        )}
+      </Step>
+    </ol>
+  );
+}
+
+function MacroMoves({ adjustments }: { adjustments: Extract<FeedResult, { action: "macro-update" }>["adjustments"] }) {
+  const moved = adjustments.filter((x) => Math.abs(x.after - x.before) > 0.001).sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before));
+  return (
+    <>
+      <p>Every company was re-scored for its sensitivity to the rate change. Largest moves:</p>
+      <ul className="mt-2 space-y-1">
+        {moved.slice(0, 6).map((m) => (
+          <li key={m.company} className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium">
+              {m.company} <span className="font-normal text-muted">{m.sector}</span>
+            </span>
+            <span className="tabular-nums">
+              <span className="text-muted">{pct(m.before)}</span> to <Prob p={m.after} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Live test bench: add an item to the feed and watch the desk respond. */
 export default function ShockLab({
   companies,
   onResult,
@@ -94,39 +180,34 @@ export default function ShockLab({
   onOpenCompany: (s: string) => void;
   onOpenPortfolio: () => void;
 }) {
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<Form>(empty);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<FeedResult | null>(null);
 
-  async function run() {
+  async function run(item: Form = form) {
     setBusy(true);
     setRes(null);
     try {
-      const r = await fetch("/api/feed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-      const j: FeedResult = await r.json();
-      if (!j.action) throw new Error(j.error ?? `The server answered ${r.status}`);
+      const r = await fetch("/api/feed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item) });
+      const j = (await r.json()) as FeedResult | { error?: string };
+      if (!("action" in j)) throw new Error(j.error ?? `The server answered ${r.status}`);
       setRes(j);
       onResult(j);
     } catch (e) {
-      setRes({ action: "error", error: e instanceof Error ? e.message : String(e) });
+      setRes({ action: "error", error: e instanceof Error ? e.message : "The request failed. Check your connection and try again." });
     } finally {
       setBusy(false);
     }
   }
-
-  const a = res?.assessment;
-  const blocked = res?.action === "blocked";
-  const injection = a?.flags.some((f) => f.startsWith("injection:"));
-  const moved =
-    res?.adjustments?.filter((x) => Math.abs(x.after - x.before) > 0.001).sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before)) ?? [];
-
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section aria-labelledby="feed-title" className="rounded-2xl border border-line bg-sheet p-5 md:p-6">
         <h2 id="feed-title" className="font-display text-2xl font-bold">
           Add something to the news feed
         </h2>
-        <p className="mt-1 text-[15px] text-muted">Pick a ready-made test or write your own. The desk checks it, then re-runs the analysis it affects.</p>
+        <p className="mt-1 text-[15px] text-muted">
+          Click a ready-made test to run it, or write your own item below. The desk checks it, then re-runs whatever it affects.
+        </p>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2" role="group" aria-label="Ready-made tests">
           {PRESETS.map((p) => (
@@ -134,9 +215,10 @@ export default function ShockLab({
               key={p.name}
               type="button"
               aria-pressed={form.text === p.form.text}
+              disabled={busy}
               onClick={() => {
                 setForm(p.form);
-                setRes(null);
+                void run(p.form);
               }}
               className={`rounded-xl border p-3 text-left transition-colors ${form.text === p.form.text ? "border-ink bg-paper" : "border-line hover:border-ink/40"}`}
             >
@@ -207,7 +289,7 @@ export default function ShockLab({
         <div className="mt-3 flex gap-2">
           <button
             type="button"
-            onClick={run}
+            onClick={() => void run()}
             aria-busy={busy}
             disabled={busy || !form.text.trim()}
             className="rounded-xl bg-ink px-5 py-2.5 font-medium text-white disabled:opacity-40"
@@ -247,83 +329,7 @@ export default function ShockLab({
           </p>
         )}
 
-        {res && a && (
-          <ol className="mt-5">
-            <Step n={1} title="Firewall check" tone={blocked ? "saffron" : a.verdict === "trusted" ? "signal" : "saffron"}>
-              <p>
-                {blocked ? (
-                  <Tag tone="saffron">Quarantined</Tag>
-                ) : a.verdict === "trusted" ? (
-                  <Tag tone="signal">Admitted</Tag>
-                ) : (
-                  <Tag tone="saffron">Admitted as unverified</Tag>
-                )}{" "}
-                <span className="text-muted">Source credibility {pct(a.credibility)}.</span>
-              </p>
-              {a.flags.length > 0 && <p className="mt-1">Found: {describeFlags(a.flags)}.</p>}
-              {a.corroboratedBy.length > 0 && <p className="mt-1 text-muted">Confirmed by {a.corroboratedBy.length} independent source(s).</p>}
-            </Step>
-
-            <Step n={2} title={blocked ? "Analysis left unchanged" : "Re-run"} tone={blocked ? "plain" : "signal"}>
-              {blocked && (
-                <p>
-                  {injection
-                    ? "The item never reached any AI model, so its hidden instruction had nothing to act on."
-                    : "Until a filing or a second reputable outlet confirms it, the claim does not move any forecast."}
-                </p>
-              )}
-              {res.action === "noted" && <p>{res.message}</p>}
-              {res.action === "macro-update" && (
-                <>
-                  <p>Every company was re-scored for its sensitivity to the rate change. Largest moves:</p>
-                  <ul className="mt-2 space-y-1">
-                    {moved.slice(0, 6).map((m) => (
-                      <li key={m.company} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="font-medium">
-                          {m.company} <span className="font-normal text-muted">{m.sector}</span>
-                        </span>
-                        <span className="tabular-nums">
-                          <span className="text-muted">{pct(m.before)}</span> to <Prob p={m.after} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {res.action === "reanalysed" && res.analysis && (
-                <>
-                  <p>
-                    {res.analysis.name}:{" "}
-                    {res.before && (
-                      <span className="text-muted">{pct(res.before.direction === "outperform" ? res.before.probability : 1 - res.before.probability)} to </span>
-                    )}
-                    <Prob p={pOut(res.analysis)} /> chance to beat the market.
-                  </p>
-                  {res.narration?.whatChanged && <p className="mt-2 text-muted">{res.narration.whatChanged}</p>}
-                  <button type="button" onClick={() => onOpenCompany(res.analysis!.company)} className="mt-2 text-sm font-medium underline underline-offset-2">
-                    Open the updated research
-                  </button>
-                </>
-              )}
-            </Step>
-
-            <Step n={3} title="Portfolio" tone={res.portfolio ? "signal" : "plain"}>
-              {res.portfolio ? (
-                <>
-                  <p>
-                    Rebuilt with the new forecasts: {res.portfolio.positions.length} stocks, {pct(res.portfolio.cash)} cash, worst stress loss{" "}
-                    {pct(Math.max(...res.portfolio.stress.map((s) => s.loss)), 1)}.
-                  </p>
-                  <button type="button" onClick={onOpenPortfolio} className="mt-2 text-sm font-medium underline underline-offset-2">
-                    See the updated portfolio
-                  </button>
-                </>
-              ) : (
-                <p>No change.</p>
-              )}
-            </Step>
-          </ol>
-        )}
+        {res && res.action !== "error" && <Steps res={res} onOpenCompany={onOpenCompany} onOpenPortfolio={onOpenPortfolio} />}
       </section>
     </div>
   );

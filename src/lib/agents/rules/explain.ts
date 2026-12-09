@@ -15,7 +15,23 @@ const HI_SECTOR: Record<string, string> = {
   Utilities: "बिजली",
 };
 
-export function explain(name: string, sector: string, p: number, top: Signal[], weakest: Signal[]) {
+type Named = Pick<Signal, "key" | "label">;
+type Scored = Pick<Signal, "key" | "label" | "value" | "weight">;
+
+/** The two strongest supporting and two strongest opposing signals. */
+export function rankSignals<T extends Scored>(signals: T[]): { top: T[]; weakest: T[] } {
+  const sorted = [...signals].sort((a, b) => b.value * b.weight - a.value * a.weight);
+  return {
+    top: sorted.filter((s) => s.value > 0.05).slice(0, 2),
+    weakest: sorted
+      .filter((s) => s.value < -0.05)
+      .reverse()
+      .slice(0, 2),
+  };
+}
+
+/** English and Hindi explanation for a first-time investor. */
+export function explain(name: string, sector: string, p: number, top: Named[], weakest: Named[]) {
   const pct = Math.round(p * 100);
   const lean =
     p >= NOISE_BAND.high ? "a slight edge to do better than" : p <= NOISE_BAND.low ? "a slight risk of doing worse than" : "roughly a coin-flip chance against";

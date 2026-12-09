@@ -29,11 +29,14 @@ flowchart LR
 | `src/lib/config.ts` | Every threshold: horizon, noise band, probability floor, portfolio rules, feed limits | nothing |
 | `src/lib/core/` | Pure logic: text, citations, firewall, calibration, portfolio, backtest | `config` |
 | `src/lib/agents/rules/` | Deterministic desk: `signals` (researcher), `debate` (bull, bear, skeptic), `explain`, `index` (judge) | `core` |
-| `src/lib/agents/` (other) | Optional Gemini engine (`pipeline`, `prompts`, `llm`) and the one-call `narrate` | `core` |
+| `src/lib/agents/` (other) | Optional Gemini engine (`pipeline`, `prompts`, `llm`), zod validation of every reply (`validate`), and the one-call `narrate` with a timeout | `core` |
 | `src/lib/feed.ts` | Live feed: firewall, then a macro or company re-run, then a new portfolio | `core`, `agents` |
 | `src/lib/api/` | Request schemas (zod), body-size cap and rate limiter | `config` |
+| `src/lib/liveState.ts` | Pure reducer that folds a feed result into the browser's state (re-scored companies, previous values, portfolio) | types only |
+| `src/lib/clientData.ts` | Slims data for the first load (only rendered fields and cited sources) and builds rebased price history | `core` types |
 | `src/app/api/` | Thin HTTP handlers: rate-limit, validate, delegate | `lib` |
-| `src/components/` | UI: `Dashboard` (views and state), `desk/*`, `PortfolioPanel`, `TrackRecord`, `HowItWorks`, `ShockLab`, `ui` | `lib` types |
+| `src/components/` | UI: `Dashboard` (views and state), `desk/*` (list, sheet, claims, price chart, voice), `PortfolioPanel`, `TrackRecord`, `HowItWorks`, `ShockLab`, `ui` | `lib` types |
+| `src/app/` | The page, API routes, error and 404 pages, icon, social image, sitemap, robots and manifest | everything |
 
 ## Key design decisions
 
@@ -41,6 +44,8 @@ flowchart LR
 - **Citations are checked in code, not trusted.** A claim survives only if its quote appears in the cited passage and every number in the claim appears there too.
 - **Calibration over confidence.** The three agents are pooled in log-odds space, then shrunk toward 50% by evidence strength, and clamped to 10–90%. The backtest (`core/backtest.ts`) shows why: price signals alone have no reliable 4-week edge.
 - **Rules first, model optional.** The default engine makes zero model calls, so it is instant, free and reproducible. Gemini is used only for the optional full LLM run and a one-line "what changed" narration. Every path falls back to rules.
+- **Model output is untrusted too.** Replies are schema-validated and clamped before use, and the live narration times out after 8 seconds.
+- **Small first load.** The page ships only what it renders, which keeps mobile Lighthouse performance in the mid-90s.
 - **One source of truth for numbers.** UI copy, the portfolio builder and the explanations all read `config.ts`.
 
 ## Testing
@@ -51,4 +56,5 @@ flowchart LR
 - `shock.test.ts`: rate events, feed sanitising, injection variants
 - `engine.test.ts`: the full engine on the real snapshot, determinism, portfolio property tests, and a no-look-ahead check on the backtest
 - `api.test.ts`: the HTTP handlers end to end, including validation, size limits and rate limiting
-- `ui.test.ts`: formatting and accessible rendering
+- `state.test.ts`: live-state reducer (explanations stay in sync with numbers), model-reply validation, attribute escaping, client data slimming
+- `ui.test.ts`: formatting, and server rendering of the page and every component (landmarks, a single `h1`, text alternatives, table captions)

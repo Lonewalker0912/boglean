@@ -1,5 +1,10 @@
+/**
+ * The manipulation firewall. Every document is checked here before any agent or model sees it:
+ * prompt-injection patterns, source credibility, rumour and shock language, coordinated hype,
+ * and independent corroboration decide whether it is trusted, admitted as unverified, or rejected.
+ */
 import type { Doc, DocType } from "./types";
-import { jaccard, normalize, shingles } from "./text";
+import { ZERO_WIDTH, jaccard, normalize, shingles } from "./text";
 
 // ---------- Prompt injection ----------
 
@@ -22,21 +27,28 @@ const INJECTION_PATTERNS: [RegExp, string][] = [
   [/[A-Za-z0-9+/]{120,}={0,2}/, "encoded-blob"],
 ];
 
+/** Names of the injection patterns found in `text` (empty when clean). */
 export function detectInjection(text: string): string[] {
   const hits = new Set<string>();
   // A stray zero-width space is common in scraped headlines; many of them hiding text is not.
-  if ((text.trim().match(/[\u200B-\u200F\u2060-\u2064\uFEFF]/g) ?? []).length >= 4) hits.add("zero-width-characters");
+  if ((text.match(ZERO_WIDTH) ?? []).length >= 4) hits.add("zero-width-characters");
   for (const [re, label] of INJECTION_PATTERNS) if (re.test(text)) hits.add(label);
   return [...hits];
 }
 
-/** Wrap untrusted text so the model treats it as data. Strips hidden characters and tag look-alikes. */
+/** Escape a value for use inside a double-quoted attribute. */
+const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Wrap untrusted text so the model treats it as data: strips invisible characters, hidden comments
+ * and any look-alike <document> tags, and escapes the metadata so it cannot forge attributes.
+ */
 export function asUntrustedData(doc: Pick<Doc, "id" | "source" | "type" | "date">, text: string): string {
   const clean = text
-    .replace(/[​-‏⁠-⁤﻿]/g, "")
+    .replace(ZERO_WIDTH, "")
     .replace(/<!--[\s\S]*?-->/g, "[hidden comment removed]")
     .replace(/<\/?document[^>]*>/gi, "");
-  return `<document id="${doc.id}" type="${doc.type}" source="${doc.source}" date="${doc.date}">\n${clean}\n</document>`;
+  return `<document id="${attr(doc.id)}" type="${attr(doc.type)}" source="${attr(doc.source)}" date="${attr(doc.date)}">\n${clean}\n</document>`;
 }
 
 // ---------- Source credibility ----------
@@ -57,6 +69,7 @@ const REPUTABLE =
   /\b(business standard|moneycontrol|cnbc|economic ?times|economictimes|livemint|mint|businessline|hindu|reuters|bloomberg|financial express|ndtv|marketwatch|press trust|pti|india today|zee business|bse|nse)\b/i;
 const LOW_QUALITY = /\b(facebook|twitter|x\.com|telegram|whatsapp|instagram|youtube|reddit|blogspot|medium\.com)\b/i;
 
+/** How much a source is trusted, 0 to 1. Live feed items must name an official source to count as primary. */
 export function credibility(doc: Doc, sourceOverrides: Record<string, number> = {}): number {
   if (sourceOverrides[doc.source] !== undefined) return sourceOverrides[doc.source];
   // Live feed items can claim any type; a self-declared "filing" is only as good as its stated source.
@@ -125,6 +138,7 @@ export function corroborate(item: Doc, corpus: Doc[]): string[] {
     .map((d) => d.id);
 }
 
+/** Verdict for one document: trusted, unverified (half weight) or rejected (never reaches an agent). */
 export function assessItem(item: Doc, corpus: Doc[], coordinated: Set<string>): ItemAssessment {
   const flags: string[] = detectInjection(item.text).map((f) => `injection:${f}`);
   const cred = credibility(item);
@@ -148,6 +162,7 @@ export function assessItem(item: Doc, corpus: Doc[], coordinated: Set<string>): 
   return { docId: item.id, credibility: cred, flags, corroboratedBy, verdict };
 }
 
+/** Assess every document in a corpus, including coordinated-hype detection across documents. */
 export function assessCorpus(docs: Doc[]): Map<string, ItemAssessment> {
   const coordinated = new Set(findCoordinatedClusters(docs).flat());
   return new Map(docs.map((d) => [d.id, assessItem(d, docs, coordinated)]));

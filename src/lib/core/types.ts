@@ -1,13 +1,13 @@
-// Shared domain types for the research desk.
+/** Shared domain types for the research desk. */
 
 export type DocType = "filing" | "transcript" | "results" | "news" | "social" | "macro" | "price" | "other";
 
 export interface Doc {
   id: string;
   type: DocType;
-  company?: string; // anonymised code, e.g. "A17"
+  company?: string; // NSE symbol, e.g. "TCS"; absent for market-wide items
   source: string; // publisher / account / feed name
-  date: string; // ISO date (shifted, as given in the dataset)
+  date: string; // ISO date (YYYY-MM-DD) of publication
   title?: string;
   text: string;
   url?: string; // where the document can be checked

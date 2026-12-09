@@ -1,13 +1,13 @@
 /** Renders data/results/analysis.json into the README between the RESULTS markers. */
 import { readFileSync, writeFileSync } from "node:fs";
+import type { Results } from "../src/lib/results";
 
-const r = JSON.parse(readFileSync("data/results/analysis.json", "utf8"));
+const r = JSON.parse(readFileSync("data/results/analysis.json", "utf8")) as Results;
 const companies = JSON.parse(readFileSync("data/snapshot/companies.json", "utf8")) as { symbol: string; name: string; sector: string }[];
 const pct = (x: number | null | undefined, d = 0) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
 const name = (s: string) => companies.find((c) => c.symbol === s);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const list = Object.values(r.companies) as any[];
+const list = Object.values(r.companies);
 list.sort(
   (a, b) =>
     b.forecast.probability * (b.forecast.direction === "outperform" ? 1 : -1) - a.forecast.probability * (a.forecast.direction === "outperform" ? 1 : -1),
@@ -33,14 +33,12 @@ const lines = [
   "",
   "| Stock | Sector | P(beat index) | Weight |",
   "|---|---|---|---|",
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...r.portfolio.positions.map((p: any) => `| ${p.company} | ${p.sector} | ${pct(p.probability)} | ${pct(p.weight, 1)} |`),
+  ...r.portfolio.positions.map((p) => `| ${p.company} | ${p.sector} | ${pct(p.probability)} | ${pct(p.weight, 1)} |`),
   `| Cash | | | ${pct(r.portfolio.cash, 1)} |`,
   "",
   "**Stress tests** (limit: worst case loses at most 15%):",
   "",
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...r.portfolio.stress.map((s: any) => `- ${s.scenario}: −${pct(s.loss, 1)}`),
+  ...r.portfolio.stress.map((s) => `- ${s.scenario}: −${pct(s.loss, 1)}`),
   "",
   r.lookback
     ? `**Look-back check (illustrative, not a track record):** holding these weights over the last ${r.lookback.days} trading days returned ${pct(r.lookback.portfolioReturn, 1)} vs NIFTY 50 ${pct(r.lookback.indexReturn, 1)}, Sharpe ${r.lookback.sharpe.toFixed(2)}, max drawdown ${pct(r.lookback.maxDrawdown, 1)}.`

@@ -48,7 +48,7 @@ function ReliabilityChart({ bins }: { bins: BacktestReport["bins"] }) {
       </text>
       <polyline points={pts.map((b) => `${sx(b.meanForecast)},${sy(b.hitRate)}`).join(" ")} fill="none" stroke="var(--color-ink)" strokeWidth={2} />
       {pts.map((b) => (
-        <g key={b.low} tabIndex={0} aria-label={`Forecast ${pct(b.meanForecast)}, happened ${pct(b.hitRate)}, ${b.count} forecasts`}>
+        <g key={b.low} tabIndex={0} role="img" aria-label={`Forecast ${pct(b.meanForecast)}, happened ${pct(b.hitRate)}, ${b.count} forecasts`}>
           <title>{`Forecast ${pct(b.meanForecast)}, happened ${pct(b.hitRate)}, ${b.count} forecasts`}</title>
           <circle cx={sx(b.meanForecast)} cy={sy(b.hitRate)} r={14} fill="transparent" />
           <circle cx={sx(b.meanForecast)} cy={sy(b.hitRate)} r={4 + 4 * Math.sqrt(b.count / maxN)} fill="var(--color-ink)" stroke="#fff" strokeWidth={2} />

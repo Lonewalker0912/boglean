@@ -1,5 +1,9 @@
-const ZERO_WIDTH = /[​-‏⁠-⁤﻿]/g;
+/** Text helpers shared by the citation checker and the firewall. */
 
+/** Zero-width and invisible formatting characters that can hide text. */
+export const ZERO_WIDTH = /[\u200B-\u200F\u2060-\u2064\uFEFF]/g;
+
+/** Lower-case, strip invisible characters and punctuation, collapse spaces: for robust matching. */
 export function normalize(s: string): string {
   return s
     .replace(ZERO_WIDTH, "")
@@ -11,6 +15,7 @@ export function normalize(s: string): string {
     .trim();
 }
 
+/** Normalised words. */
 export function tokens(s: string): string[] {
   return normalize(s).split(" ").filter(Boolean);
 }
@@ -36,6 +41,7 @@ export function shingles(s: string, k = 3): Set<string> {
   return set;
 }
 
+/** Overlap of two sets, 0 (nothing shared) to 1 (identical). */
 export function jaccard(a: Set<string>, b: Set<string>): number {
   if (!a.size && !b.size) return 1;
   let inter = 0;

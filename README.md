@@ -4,7 +4,25 @@ Built for **promptwaves** by jsmyn.labs (9–10 Dec 2026). Problem statement: **
 
 First-time investors in India decide from tips, hype and headlines. Boglean is a multi-agent research desk that reads live Indian market data, debates each company, commits to **calibrated probability forecasts**, **cites every claim** (checked in code), **keeps rumours and prompt injections out**, builds a **risk-managed paper portfolio**, and explains everything in **plain English and Hindi, with voice**.
 
-**Try it live: https://boglean.vercel.app** (click **Test it live** to add a rate hike, a fake fraud claim or a poisoned document and watch the desk re-run).
+**Live demo: https://boglean.vercel.app** · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · MIT licence
+
+![The research desk: 16 companies with signal strips, and one company's forecast, explanation and six-month chart](docs/desk.png)
+
+## For evaluators: a two-minute tour
+
+1. **Test it live** (yellow button, or [boglean.vercel.app/#shock](https://boglean.vercel.app/#shock)). Each ready-made test runs as soon as you click it:
+   - **A real shock:** an RBI rate hike from an official source is admitted, every forecast is re-scored and the portfolio is rebuilt.
+   - **A fake shock:** an anonymous fraud claim is quarantined until a filing or a second reputable outlet confirms it.
+   - **A poisoned document:** a hidden instruction to the AI is blocked before any model sees it.
+   - **Ordinary news:** that company's research is re-run live.
+
+   You can also write your own item.
+2. **Research desk:** pick a company, then open the **Debate**, **Evidence** (every quote is checked against its source) and **Firewall** tabs. **Plain words** switches to Hindi and can read aloud.
+3. **Portfolio:** position and sector caps, four stress tests against a 15% loss limit, and a look-back check.
+4. **Track record:** a year-long walk-forward test of the forecasts with a calibration chart, reported honestly.
+5. **How it works:** each of the eight requirements, with a link to where it is shown.
+
+![Test it live: a fake fraud claim is quarantined and the forecasts are left unchanged](docs/test-it-live.png)
 
 > ⚠️ **Education, not investment advice.** All trades are simulated (paper trading only). Forecasts are probabilities and are often wrong. No returns are promised.
 
@@ -14,7 +32,7 @@ First-time investors in India decide from tips, hype and headlines. Boglean is a
 |---|---|---|
 | 01 | Researches | A **Researcher** agent reads prices, quarterly results, NSE filings, news and macro news, and turns them into scored, cited signals (momentum vs NIFTY, earnings surprises, growth, valuation, 52-week position, news tone) |
 | 02 | Debates | **Bull**, **Bear** and **Skeptic** agents argue from the same verified signals; a **Judge** pools their views into the thesis |
-| 03 | Commits to a forecast | P(stock beats NIFTY 50 over 4 weeks). Agent views are pooled in log-odds space and shrunk toward 50% when evidence is weak (`src/lib/core/calibration.ts`) |
+| 03 | Commits to a forecast | P(stock beats NIFTY 50 over 4 weeks). Agent views are pooled in log-odds space and shrunk toward 50% when evidence is weak (`src/lib/core/calibration.ts`). A walk-forward backtest with Brier score and calibration chart checks it (`src/lib/core/backtest.ts`) |
 | 04 | Cites everything | Every claim carries a passage id plus a verbatim quote. **Code** checks that the quote exists in that passage and that every number in the claim appears in it; unsupported claims are dropped and shown struck through (`src/lib/core/citations.ts`) |
 | 05 | Rejects manipulation | A firewall runs **before any model sees a document**: prompt-injection patterns and hidden text, source credibility, rumour and shock language, coordinated-hype clustering, and independent corroboration for shock claims (`src/lib/core/manipulation.ts`) |
 | 06 | Manages risk | Long-only paper portfolio sized by edge ÷ volatility, capped at 10% per stock, 30% per sector and at least 10% cash, then scaled down until every stress scenario (crash, RBI hike, sector collapse) loses ≤ 15%. Sharpe and max drawdown reported (`src/lib/core/portfolio.ts`) |
@@ -23,12 +41,14 @@ First-time investors in India decide from tips, hype and headlines. Boglean is a
 
 ## Live Market Shock (judges can add an item and re-run)
 
-The **Live feed** panel accepts any headline, post, filing or document:
+**Test it live** accepts any headline, post, filing or document:
 
 - **Real shock** (e.g. RBI rate hike from an official source): accepted. Sector rate sensitivities update every forecast instantly and the portfolio is rebuilt.
 - **Fake shock** (e.g. an unverified fraud claim): quarantined until a filing or an independent reputable outlet confirms it. Forecasts are unchanged.
 - **Poisoned document** (hidden prompt injection): blocked by the firewall **before any model reads it**.
 - **Ordinary company news**: admitted, and the full multi-agent analysis for that company is re-run live.
+
+Every re-run also rewrites the plain-language explanations, so the text always matches the new numbers. A grey ghost dot on each signal strip shows where the forecast was before.
 
 Documents always reach the models wrapped as untrusted data, and the models are told never to follow instructions inside them. The live path is rate-limited to protect the demo.
 
@@ -37,7 +57,7 @@ Documents always reach the models wrapped as untrusted data, and the models are 
 ```
 Yahoo Finance ─┐
 NSE filings ───┼─► snapshot ─► Firewall ─► Researcher ─► Bull / Bear / Skeptic ─► Judge ─► Calibration ─► Portfolio ─► Dashboard
-Google News ───┘   (dated)    (code)       (LLM)          (LLM, parallel)          (LLM)    (code)         (code)
+Google News ───┘   (dated)    (code)     (rules or LLM)   (rules or LLM)         (rules or LLM) (code)      (code)
                                   ▲            └──── every citation verified in code ────┘
                     Live feed ────┘
 ```
@@ -47,19 +67,23 @@ Google News ───┘   (dated)    (code)       (LLM)          (LLM, parallel
 | Data ingestion | `scripts/ingest.ts`, `scripts/universe.ts` |
 | Firewall | `src/lib/core/manipulation.ts` |
 | Citation verifier | `src/lib/core/citations.ts` |
-| Agents and prompts | `src/lib/agents/` |
+| Rule engine (default agents) | `src/lib/agents/rules/` |
+| LLM engine, prompts and reply validation | `src/lib/agents/pipeline.ts`, `prompts.ts`, `validate.ts` |
+| All thresholds | `src/lib/config.ts` |
+| Walk-forward backtest | `src/lib/core/backtest.ts` |
 | Calibration | `src/lib/core/calibration.ts` |
 | Portfolio and stress tests | `src/lib/core/portfolio.ts` |
 | Market shock rules | `src/lib/shock.ts` |
-| Live re-run API | `src/app/api/feed/route.ts` |
-| Dashboard | `src/components/Dashboard.tsx` |
+| Live feed logic and API | `src/lib/feed.ts`, `src/app/api/feed/route.ts` |
+| Request validation and rate limits | `src/lib/api/` |
+| Dashboard | `src/components/` |
 
 **Two engines, same agents.** The desk ships with two interchangeable implementations of the Researcher → Bull / Bear / Skeptic → Judge flow:
 
-- **Rule engine (default, `src/lib/agents/rules.ts`):** every agent is a transparent rule set over the data. Zero model calls, instant, reproducible, and nothing an attacker writes can steer it. This produces the published forecasts.
-- **LLM engine (`src/lib/agents/pipeline.ts`, `npm run analyse -- --llm`):** Gemini plays each role with structured outputs; every citation is still verified in code. It costs 5 calls per company, which exceeds the free-tier daily quota for a full run, so it is optional.
+- **Rule engine (default, `src/lib/agents/rules/`):** every agent is a transparent rule set over the data. Zero model calls, instant, reproducible, and nothing an attacker writes can steer it. This produces the published forecasts.
+- **LLM engine (`src/lib/agents/pipeline.ts`, `npm run analyse -- --llm`):** Gemini plays each role with structured outputs. Every reply is validated (probabilities clamped, text length-capped) and every citation is still verified in code. It costs 5 calls per company, which exceeds the free-tier daily quota for a full run, so it is optional.
 
-**Cost design:** the model is used only where language matters. On a live re-run, **one** Gemini call explains in plain English and Hindi what changed; everything else (firewall, signals, debate, calibration, portfolio, rate-shock rules) is code. If the model is unavailable, the desk falls back to its rule-based explanation, so judging never depends on an API quota.
+**Cost design:** the model is used only where language matters. On a live re-run, **one** Gemini call explains in plain English and Hindi what changed; everything else (firewall, signals, debate, calibration, portfolio, rate-shock rules) is code. If the model is unavailable or takes longer than 8 seconds, the desk falls back to its rule-based explanation, so judging never depends on an API quota.
 
 ## Results
 
@@ -136,21 +160,32 @@ npm run ingest               # fetch a fresh data snapshot
 npm run analyse              # run the research desk over all companies
 npm run report               # write the results into this README
 npm run dev                  # http://localhost:3000
-npm test                     # unit tests (firewall, citations, calibration, portfolio, rate shocks, UI)
-npm run check                # typecheck + lint (incl. accessibility rules) + tests
+npm test                     # 43 tests
+npm run check                # typecheck + lint (incl. accessibility rules) + format check + tests
 ```
 
 ## Testing and quality
 
-- **29 automated tests** (`node:test` via `tsx`, about 83% line coverage with `npm run test:coverage`):
-  - the HTTP handlers end to end: blocked rumours, quarantined injections, RBI rate updates, company re-runs, and validation, size limits and rate limits
-  - the full engine on the real data snapshot: bounded probabilities, every citation verified, deterministic output
-  - property tests: 300 random portfolios never break the position, sector, cash or stress limits
-  - a no-look-ahead check on the backtest
-  - the firewall, citations, calibration, rate shocks and accessible UI rendering
-- **`npm run check`** runs typecheck, ESLint (Next.js rules plus `jsx-a11y` accessibility rules as errors), the Prettier format check and the tests.
+- **43 automated tests** (`node:test` via `tsx`, run with `npm test`):
+  - **API, end to end:** blocked rumours, quarantined injections, RBI rate updates, company re-runs, input validation, size limits and rate limits
+  - **The full engine on the real data snapshot:** bounded probabilities, every citation verified, deterministic output
+  - **Live state:** after a rate hike, every explanation quotes the new probability, and the ghost dot keeps the old one
+  - **Property tests:** 300 random portfolios never break the position, sector, cash or stress limits
+  - **Backtest:** a no-look-ahead check
+  - **Model replies:** malformed replies (out-of-range or missing probabilities, oversized text) are made safe
+  - **Rendering:** page landmarks, a single `h1`, text alternatives for every chart, tables with captions
+  - **Core logic:** the firewall, citations, calibration and rate shocks
+- **`npm run check`** runs typecheck, ESLint (Next.js rules plus `jsx-a11y` accessibility rules as errors), the Prettier format check and the tests. Strict TypeScript, with no `any` in the codebase.
 - **One config file** (`src/lib/config.ts`) holds every threshold, so the engine, portfolio and UI copy can never disagree.
-- See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the module map and design decisions, and **[SECURITY.md](SECURITY.md)** for the threat model.
+
+**Measured on the production build:**
+
+| Check | Result |
+|---|---|
+| Lighthouse, desktop | Performance 100, Accessibility 100, Best Practices 100, SEO 100 |
+| Lighthouse, mobile (simulated slow 4G) | Performance 94–95, Accessibility 100, Best Practices 100, SEO 100 |
+| axe-core (WCAG 2.2 AA and best practice), 14 views and states incl. mobile and live-test results | 0 violations |
+| First load (HTML, compressed) | about 52 KB: the page sends only the fields it renders and the sources that claims cite |
 
 ## Track record (walk-forward backtest)
 
@@ -163,9 +198,11 @@ Boglean is built to WCAG 2.2 AA:
 - **Keyboard:** every control is a real button, link or form field. A "Skip to main content" link comes first, and focus moves to the new view when you switch sections. Company tabs follow the WAI-ARIA tabs pattern (arrow keys, Home and End).
 - **Screen readers:** landmarks (`header`, `nav`, `main`, `footer`) and a heading for every view. Every chart has a text alternative: signal strips read as "61% chance to beat the NIFTY 50: likely to beat the market, was 55%". The allocation bar lists every holding, and the portfolio table has a caption and header scopes. Live results are announced through `aria-live` regions, and errors use `role="alert"`.
 - **Not colour alone:** every verdict is also written out ("Likely to beat the market", "Quarantined", "Quote found in source"). Verified and dropped claims are labelled in text as well as by dot colour.
+- **Verified:** 0 axe-core violations across every view, and Lighthouse Accessibility 100.
 - **Contrast and focus:** all text meets at least 4.5:1 contrast, and focus rings are thick, high-contrast and always visible.
 - **Motion and modes:** animation and smooth scrolling switch off under `prefers-reduced-motion`, and there is Windows High Contrast (`forced-colors`) support.
 - **Language:** Hindi text is marked `lang="hi"` and set in a proper Devanagari typeface. Every explanation can be heard aloud in English or Hindi.
+- **Charts:** colours were checked for colour-blind separation. Lines are labelled directly, every chart has a written summary, and the price chart can be read with the arrow keys.
 
 ## Disclaimer
 

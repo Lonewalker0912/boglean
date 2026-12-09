@@ -89,7 +89,7 @@ export default function PortfolioPanel({ base, live, lookback }: { base: Portfol
               <th scope="col" className="pb-2 font-medium">
                 Stock
               </th>
-              <th scope="col" className="pb-2 font-medium">
+              <th scope="col" className="hidden pb-2 font-medium sm:table-cell">
                 Sector
               </th>
               <th scope="col" className="pb-2 text-right font-medium">
@@ -109,15 +109,20 @@ export default function PortfolioPanel({ base, live, lookback }: { base: Portfol
                   <th scope="row" className="py-2 text-left font-medium">
                     {x.company}
                   </th>
-                  <td className="py-2 text-muted">{x.sector}</td>
+                  <td className="hidden py-2 text-muted sm:table-cell">{x.sector}</td>
                   <td className="py-2 text-right">
                     <Prob p={x.probability} />
                   </td>
                   <td className="py-2 text-right tabular-nums">
-                    {changed && (
+                    {live && b === undefined && (
+                      <span className="mr-2">
+                        <Tag tone="saffron">New</Tag>
+                      </span>
+                    )}
+                    {changed && b !== undefined && (
                       <span className="mr-2 text-xs text-muted line-through">
                         <span className="sr-only">was </span>
-                        {pct(b ?? 0, 1)}
+                        {pct(b, 1)}
                         <span className="sr-only">, now </span>
                       </span>
                     )}
@@ -130,7 +135,7 @@ export default function PortfolioPanel({ base, live, lookback }: { base: Portfol
               <th scope="row" className="py-2 text-left font-medium">
                 Cash
               </th>
-              <td>
+              <td className="hidden sm:table-cell">
                 <span className="sr-only">No sector</span>
               </td>
               <td>
@@ -175,8 +180,9 @@ export default function PortfolioPanel({ base, live, lookback }: { base: Portfol
           <section className="rounded-2xl border border-line bg-sheet p-5">
             <h3 className="font-display text-lg font-bold">Look-back check</h3>
             <p className="mt-2 text-[15px]">
-              Holding today&apos;s weights over the last {lookback.days} trading days would have returned <b>{pct(lookback.portfolioReturn, 1)}</b> against{" "}
-              <b>{pct(lookback.indexReturn, 1)}</b> for the NIFTY 50, with a worst drop of {pct(lookback.maxDrawdown, 1)} (Sharpe {lookback.sharpe.toFixed(2)}).
+              Holding {live ? "the original portfolio's" : "today's"} weights over the last {lookback.days} trading days would have returned{" "}
+              <b>{pct(lookback.portfolioReturn, 1)}</b> against <b>{pct(lookback.indexReturn, 1)}</b> for the NIFTY 50, with a worst drop of{" "}
+              {pct(lookback.maxDrawdown, 1)} (Sharpe {lookback.sharpe.toFixed(2)}).
             </p>
             <p className="mt-2 text-sm text-muted">This uses today&apos;s picks on past prices, so it is a sanity check, not a track record.</p>
           </section>

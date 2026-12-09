@@ -5,9 +5,16 @@ import type { CompanyAnalysis } from "@/lib/agents/pipeline";
 import type { CompanyInfo } from "@/lib/data";
 import { Prob, SignalStrip, Tag, pOut, pct, verdictOf } from "../ui";
 import ClaimList from "./ClaimList";
+import PriceChart from "./PriceChart";
 import { describeFlags } from "./flags";
 import type { SourceMap } from "./types";
 import { speak } from "./voice";
+
+/** Hindi for the standard risk notes (company-specific notes quote English sources and stay in English). */
+const HINDI_RISKS: Record<string, string> = {
+  "Short-horizon returns are dominated by market-wide moves and news nobody can foresee.":
+    "कुछ हफ़्तों के रिटर्न पर पूरे बाज़ार की चाल और अचानक आने वाली ख़बरों का सबसे ज़्यादा असर होता है।",
+};
 
 const TABS = ["Plain words", "Debate", "Evidence", "Firewall"] as const;
 type Tab = (typeof TABS)[number];
@@ -19,12 +26,15 @@ export default function CompanySheet({
   sources,
   live,
   from,
+  chart,
 }: {
   a: CompanyAnalysis;
   info?: CompanyInfo;
   sources: SourceMap;
   live: boolean;
   from?: number;
+  /** Six months of rebased prices for this company and the index, when available. */
+  chart?: { dates: string[]; stock: number[]; index: number[] };
 }) {
   const [tab, setTab] = useState<Tab>("Plain words");
   const [lang, setLang] = useState<"en" | "hi">("en");
@@ -63,7 +73,7 @@ export default function CompanySheet({
               )}
             </p>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <Prob p={p} className="text-5xl leading-none" />
             <p className="mt-1 text-sm text-muted">chance to beat the NIFTY 50 in {a.forecast.horizonWeeks} weeks</p>
           </div>
@@ -102,7 +112,7 @@ export default function CompanySheet({
 
       <div className="p-5 md:p-6" role="tabpanel" id={`${base}-panel`} aria-labelledby={tabId(TABS.indexOf(tab))} tabIndex={0}>
         {tab === "Plain words" && (
-          <div className="max-w-[68ch] space-y-5">
+          <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-lg bg-paper p-0.5" role="group" aria-label="Language">
                 {(["en", "hi"] as const).map((l) => (
@@ -131,22 +141,34 @@ export default function CompanySheet({
                 <span aria-live="polite">{speaking ? "Playing…" : "Listen"}</span>
               </button>
             </div>
-            <p lang={lang === "hi" ? "hi" : "en"} className={`text-lg leading-relaxed ${lang === "hi" ? "hindi" : ""}`}>
+            <p lang={lang === "hi" ? "hi" : "en"} className={`max-w-[68ch] text-lg leading-relaxed ${lang === "hi" ? "hindi" : ""}`}>
               {lang === "en" ? a.judge.explainEnglish : a.judge.explainHindi}
             </p>
-            <div className="rounded-xl bg-paper p-4">
-              <h3 className="font-semibold">What could go wrong</h3>
+            <div className="max-w-[68ch] rounded-xl bg-paper p-4">
+              <h3 className={`font-semibold ${lang === "hi" ? "hindi" : ""}`} lang={lang === "hi" ? "hi" : "en"}>
+                {lang === "hi" ? "क्या गलत हो सकता है" : "What could go wrong"}
+              </h3>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]">
-                {a.judge.keyRisks.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
+                {a.judge.keyRisks.map((r, i) =>
+                  lang === "hi" && HINDI_RISKS[r] ? (
+                    <li key={i} lang="hi" className="hindi">
+                      {HINDI_RISKS[r]}
+                    </li>
+                  ) : (
+                    <li key={i} lang="en">
+                      {r}
+                    </li>
+                  ),
+                )}
               </ul>
             </div>
+            {chart && <PriceChart name={a.name} {...chart} />}
           </div>
         )}
 
         {tab === "Debate" && (
           <div className="space-y-5">
+            <p className="text-sm text-muted">Each percentage is that agent&apos;s own estimate of the chance the stock beats the NIFTY 50.</p>
             <div className="grid gap-3 md:grid-cols-3">
               {a.debate.map((d) => {
                 const name = d.role === "bull" ? "Bull" : d.role === "bear" ? "Bear" : "Skeptic";

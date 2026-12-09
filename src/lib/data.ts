@@ -1,3 +1,4 @@
+/** The data snapshot (built by `npm run ingest`), typed. */
 import type { Doc } from "./core/types";
 import type { AssetInfo } from "./core/portfolio";
 import { annualisedVol } from "./core/portfolio";
@@ -29,6 +30,10 @@ export const companies = companiesJson as CompanyInfo[];
 export const prices = pricesJson as Record<string, { date: string; close: number }[]>;
 export const meta = metaJson as { asOf: string; index: { symbol: string; name: string }; sources: string[] };
 
+let assetCache: Record<string, AssetInfo> | undefined;
+
+/** Sector and annualised volatility for every company (computed once, then cached). */
 export function assetInfo(): Record<string, AssetInfo> {
-  return Object.fromEntries(companies.map((c) => [c.symbol, { sector: c.sector, vol: annualisedVol((prices[c.symbol] ?? []).map((p) => p.close)) }]));
+  assetCache ??= Object.fromEntries(companies.map((c) => [c.symbol, { sector: c.sector, vol: annualisedVol((prices[c.symbol] ?? []).map((p) => p.close)) }]));
+  return assetCache;
 }

@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CompanyAnalysis } from "@/lib/agents/pipeline";
-import type { Portfolio } from "@/lib/core/portfolio";
+import { EMPTY_LIVE_STATE, applyFeedOutcome, type LiveState } from "@/lib/liveState";
 import type { CompanyInfo } from "@/lib/data";
 import type { Results } from "@/lib/results";
 import Desk, { type SourceMap } from "./Desk";
@@ -11,6 +10,7 @@ import ShockLab, { type FeedResult } from "./ShockLab";
 import HowItWorks, { type ViewId } from "./HowItWorks";
 import TrackRecord from "./TrackRecord";
 import type { BacktestReport } from "@/lib/core/backtest";
+import type { PriceHistory } from "@/lib/clientData";
 import { pOut } from "./ui";
 
 type Meta = { asOf: string; index: { symbol: string; name: string }; sources: string[] };
@@ -29,18 +29,19 @@ export default function Dashboard({
   sources,
   meta,
   backtest,
+  priceHistory,
 }: {
   results: Results;
   companies: CompanyInfo[];
   sources: SourceMap;
   meta: Meta;
   backtest: BacktestReport;
+  priceHistory: PriceHistory;
 }) {
   const [view, setView] = useState<View>("desk");
   const [selected, setSelected] = useState<string | undefined>();
-  const [live, setLive] = useState<Record<string, CompanyAnalysis>>({});
-  const [previous, setPrevious] = useState<Record<string, number>>({});
-  const [livePortfolio, setLivePortfolio] = useState<Portfolio | null>(null);
+  const [liveState, setLiveState] = useState<LiveState>(EMPTY_LIVE_STATE);
+  const { live, previous, portfolio: livePortfolio } = liveState;
 
   useEffect(() => {
     const fromHash = () => {
@@ -54,7 +55,7 @@ export default function Dashboard({
 
   const go = useCallback((v: View) => {
     setView(v);
-    history.replaceState(null, "", `#${v}`);
+    window.history.replaceState(null, "", `#${v}`);
     window.scrollTo({ top: 0 });
     // Move keyboard and screen-reader focus to the new view.
     requestAnimationFrame(() => document.getElementById("main")?.focus({ preventScroll: true }));
@@ -66,35 +67,10 @@ export default function Dashboard({
   const leaning = list.filter((a) => Math.abs(pOut(a) - 0.5) >= 0.05).length;
 
   function onResult(r: FeedResult) {
-    if (r.portfolio) setLivePortfolio(r.portfolio);
-    if (r.action === "reanalysed" && r.analysis) {
-      const prev = analyses[r.analysis.company];
-      if (prev) setPrevious((p) => ({ ...p, [r.analysis!.company]: pOut(prev) }));
-      setLive((l) => ({ ...l, [r.analysis!.company]: r.analysis! }));
-    }
-    if (r.action === "macro-update" && r.adjustments) {
-      const next: Record<string, CompanyAnalysis> = {};
-      const prevs: Record<string, number> = {};
-      for (const adj of r.adjustments) {
-        const a = analyses[adj.company];
-        if (!a || Math.abs(adj.after - adj.before) < 0.001) continue;
-        prevs[adj.company] = adj.before;
-        next[adj.company] = {
-          ...a,
-          forecast: { ...a.forecast, direction: adj.after >= 0.5 ? "outperform" : "underperform", probability: adj.after >= 0.5 ? adj.after : 1 - adj.after },
-          judge: { ...a.judge, keyRisks: [adj.reason, ...a.judge.keyRisks] },
-        };
-      }
-      setPrevious((p) => ({ ...p, ...prevs }));
-      setLive((l) => ({ ...l, ...next }));
-    }
+    if (r.action !== "error") setLiveState((st) => applyFeedOutcome(st, analyses, r));
   }
 
-  const reset = () => {
-    setLive({});
-    setPrevious({});
-    setLivePortfolio(null);
-  };
+  const reset = () => setLiveState(EMPTY_LIVE_STATE);
   const hasLive = Object.keys(live).length > 0 || livePortfolio;
 
   return (
@@ -102,7 +78,7 @@ export default function Dashboard({
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
-      <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur">
+      <header className="top-0 z-20 md:sticky border-b border-line bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 md:px-8">
           <a
             href="#desk"
@@ -121,7 +97,7 @@ export default function Dashboard({
               Boglean
             </span>
           </a>
-          <nav className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 md:order-none md:w-auto" aria-label="Main sections">
+          <nav className="order-3 flex w-full flex-wrap gap-1 md:order-none md:w-auto" aria-label="Main sections">
             {VIEWS.map((v) => (
               <a
                 key={v.id}
@@ -178,7 +154,16 @@ export default function Dashboard({
         )}
 
         {view === "desk" && (
-          <Desk analyses={analyses} info={info} sources={sources} live={live} previous={previous} selected={selected} onSelect={setSelected} />
+          <Desk
+            analyses={analyses}
+            info={info}
+            sources={sources}
+            live={live}
+            previous={previous}
+            selected={selected}
+            onSelect={setSelected}
+            history={priceHistory}
+          />
         )}
         {view === "portfolio" && <PortfolioPanel base={results.portfolio} live={livePortfolio} lookback={results.lookback} />}
         {view === "track" && <TrackRecord report={backtest} />}
