@@ -1,4 +1,5 @@
-import { analyseCompany } from "@/lib/agents/pipeline";
+import { analyseCompanyRules } from "@/lib/agents/rules";
+import { narrateChange } from "@/lib/agents/narrate";
 import { assessCorpus } from "@/lib/core/manipulation";
 import { buildPortfolio } from "@/lib/core/portfolio";
 import type { Forecast } from "@/lib/core/types";
@@ -69,18 +70,23 @@ export async function POST(req: Request) {
     return Response.json({ item, assessment, action: "macro-update", event, adjustments, portfolio: buildPortfolio(updated, assetInfo()) });
   }
 
-  // 3. Company item admitted: re-run the full multi-agent analysis for that company live.
-  try {
-    const analysis = await analyseCompany(company.symbol, company.name, corpus, assessments);
-    const forecasts = base.map((a) => (a.company === company.symbol ? analysis.forecast : a.forecast));
-    if (!results.companies[company.symbol]) forecasts.push(analysis.forecast);
-    return Response.json({
-      item, assessment, action: "reanalysed",
-      before: results.companies[company.symbol]?.forecast ?? null,
-      analysis,
-      portfolio: buildPortfolio(forecasts, assetInfo()),
-    });
-  } catch (e) {
-    return Response.json({ item, assessment, action: "error", error: `Live re-run failed: ${String(e).slice(0, 200)}` }, { status: 502 });
+  // 3. Company item admitted: re-run the research desk for that company live (rule engine, instant),
+  //    then one model call to explain the change in plain language (optional; falls back to rules).
+  const before = results.companies[company.symbol];
+  const analysis = analyseCompanyRules(company.symbol, company.name, company.sector, corpus, assessments);
+  const narration = await narrateChange(item, before, analysis);
+  if (narration) {
+    analysis.engine = "rules+llm";
+    analysis.judge.explainEnglish = `${narration.whatChanged} ${analysis.judge.explainEnglish}`;
+    analysis.judge.explainHindi = `${narration.whatChangedHindi} ${analysis.judge.explainHindi}`;
   }
+  const forecasts = base.map((a) => (a.company === company.symbol ? analysis.forecast : a.forecast));
+  if (!before) forecasts.push(analysis.forecast);
+  return Response.json({
+    item, assessment, action: "reanalysed",
+    before: before?.forecast ?? null,
+    analysis,
+    narration,
+    portfolio: buildPortfolio(forecasts, assetInfo()),
+  });
 }

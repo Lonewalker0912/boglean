@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { analyseCompany, type CompanyAnalysis } from "../src/lib/agents/pipeline";
+import { analyseCompanyRules } from "../src/lib/agents/rules";
 import { usage, MODEL } from "../src/lib/agents/llm";
 import { assessCorpus } from "../src/lib/core/manipulation";
 import { buildPortfolio, backtest, maxDrawdown, sharpe, dailyReturns } from "../src/lib/core/portfolio";
@@ -14,7 +15,9 @@ const OUT = "data/results/analysis.json";
 
 async function main() {
   mkdirSync("data/results", { recursive: true });
-  const only = process.argv.slice(2).map((s) => s.toUpperCase());
+  const args = process.argv.slice(2);
+  const useLLM = args.includes("--llm"); // full Gemini pipeline (5 calls per company); default is the rule engine
+  const only = args.filter((a) => !a.startsWith("--")).map((s) => s.toUpperCase());
   const existing: Record<string, CompanyAnalysis> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")).companies : {};
   const assessments = assessCorpus(docs);
   const targets = companies.filter((c) => !only.length || only.includes(c.symbol));
@@ -23,7 +26,7 @@ async function main() {
   for (const c of targets) {
     process.stdout.write(`${c.symbol.padEnd(11)} `);
     try {
-      const a = await analyseCompany(c.symbol, c.name, docs, assessments);
+      const a = useLLM ? await analyseCompany(c.symbol, c.name, docs, assessments) : analyseCompanyRules(c.symbol, c.name, c.sector, docs, assessments);
       existing[c.symbol] = a;
       console.log(
         `${a.forecast.direction} ${(a.forecast.probability * 100).toFixed(0)}%  citations ${a.citationStats.verified}/${a.citationStats.total}  blocked ${a.firewall.blocked.length}`,
@@ -58,7 +61,7 @@ async function main() {
       {
         generatedAt: new Date().toISOString(),
         snapshotAsOf: meta.asOf,
-        model: MODEL,
+        model: useLLM ? MODEL : "rule engine (no model calls)",
         usage: { ...usage, seconds: Math.round((Date.now() - started) / 1000) },
         portfolio,
         lookback,

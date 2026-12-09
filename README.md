@@ -10,8 +10,8 @@ First-time investors in India decide from tips, hype and headlines. Boglean is a
 
 | # | Requirement | How Boglean does it |
 |---|---|---|
-| 01 | Researches | A **Researcher** agent reads prices, quarterly results, NSE filings, news and macro news, and extracts cited facts |
-| 02 | Debates | **Bull**, **Bear** and **Skeptic** agents argue in parallel from the same verified facts; a **Judge** agent forms the thesis |
+| 01 | Researches | A **Researcher** agent reads prices, quarterly results, NSE filings, news and macro news, and turns them into scored, cited signals (momentum vs NIFTY, earnings surprises, growth, valuation, 52-week position, news tone) |
+| 02 | Debates | **Bull**, **Bear** and **Skeptic** agents argue from the same verified signals; a **Judge** pools their views into the thesis |
 | 03 | Commits to a forecast | P(stock beats NIFTY 50 over 4 weeks). Agent views are pooled in log-odds space and shrunk toward 50% when evidence is weak (`src/lib/core/calibration.ts`) |
 | 04 | Cites everything | Every claim carries a passage id plus a verbatim quote. **Code** checks that the quote exists in that passage and that every number in the claim appears in it; unsupported claims are dropped and shown struck through (`src/lib/core/citations.ts`) |
 | 05 | Rejects manipulation | A firewall runs **before any model sees a document**: prompt-injection patterns and hidden text, source credibility, rumour and shock language, coordinated-hype clustering, and independent corroboration for shock claims (`src/lib/core/manipulation.ts`) |
@@ -52,12 +52,60 @@ Google News ───┘   (dated)    (code)       (LLM)          (LLM, parallel
 | Live re-run API | `src/app/api/feed/route.ts` |
 | Dashboard | `src/components/Dashboard.tsx` |
 
-**Cost design:** the full research run happens once and is saved (`data/results/analysis.json`). Live re-runs analyse only the affected company, the macro and firewall paths need no model call at all, and the portfolio maths is plain code.
+**Two engines, same agents.** The desk ships with two interchangeable implementations of the Researcher → Bull / Bear / Skeptic → Judge flow:
+
+- **Rule engine (default, `src/lib/agents/rules.ts`):** every agent is a transparent rule set over the data. Zero model calls, instant, reproducible, and nothing an attacker writes can steer it. This produces the published forecasts.
+- **LLM engine (`src/lib/agents/pipeline.ts`, `npm run analyse -- --llm`):** Gemini plays each role with structured outputs; every citation is still verified in code. It costs 5 calls per company, which exceeds the free-tier daily quota for a full run, so it is optional.
+
+**Cost design:** the model is used only where language matters. On a live re-run, **one** Gemini call explains in plain English and Hindi what changed; everything else (firewall, signals, debate, calibration, portfolio, rate-shock rules) is code. If the model is unavailable, the desk falls back to its rule-based explanation, so judging never depends on an API quota.
 
 ## Results
 
 <!-- RESULTS:START -->
-_Results appear here after `npm run analyse && npm run report`._
+_Generated 2026-12-09 13:52 UTC from the data snapshot of 2026-12-09 · model `rule engine (no model calls)` · 0 model calls · 0 input / 0 output tokens._
+
+**Citations verified in code:** 568 / 568 · **Documents blocked by the firewall:** 2
+
+### Forecasts (probability of beating the NIFTY 50 over the next 4 weeks)
+
+| Company | Sector | Call | Probability | Evidence strength | Citations verified |
+|---|---|---|---|---|---|
+| SBIN (State Bank of India) | Financial Services | outperform | 58% | 29% | 36/36 |
+| ICICIBANK (ICICI Bank) | Financial Services | outperform | 58% | 29% | 37/37 |
+| HDFCBANK (HDFC Bank) | Financial Services | outperform | 58% | 29% | 33/33 |
+| TCS (Tata Consultancy Services) | Technology | outperform | 58% | 43% | 27/27 |
+| KOTAKBANK (Kotak Mahindra Bank) | Financial Services | outperform | 56% | 29% | 34/34 |
+| ITC (ITC) | Consumer Defensive | outperform | 55% | 29% | 41/41 |
+| LT (Larsen & Toubro) | Industrials | outperform | 54% | 29% | 39/39 |
+| HINDUNILVR (Hindustan Unilever) | Consumer Defensive | outperform | 53% | 29% | 40/40 |
+| NTPC (NTPC) | Utilities | outperform | 51% | 29% | 35/35 |
+| RELIANCE (Reliance Industries) | Energy | outperform | 51% | 29% | 38/38 |
+| ASIANPAINT (Asian Paints) | Basic Materials | outperform | 50% | 29% | 36/36 |
+| INFY (Infosys) | Technology | outperform | 50% | 29% | 39/39 |
+| BHARTIARTL (Bharti Airtel) | Communication Services | underperform | 50% | 29% | 36/36 |
+| MARUTI (Maruti Suzuki) | Consumer Cyclical | underperform | 52% | 29% | 39/39 |
+| BAJFINANCE (Bajaj Finance) | Financial Services | underperform | 53% | 29% | 31/31 |
+| SUNPHARMA (Sun Pharmaceutical) | Healthcare | underperform | 55% | 29% | 27/27 |
+
+### Paper portfolio
+
+| Stock | Sector | P(beat index) | Weight |
+|---|---|---|---|
+| TCS | Technology | 58% | 10.0% |
+| HDFCBANK | Financial Services | 58% | 7.5% |
+| ICICIBANK | Financial Services | 58% | 7.5% |
+| SBIN | Financial Services | 58% | 7.5% |
+| KOTAKBANK | Financial Services | 56% | 7.5% |
+| Cash | | | 60.0% |
+
+**Stress tests** (limit: worst case loses at most 15%):
+
+- Market falls 10%: −4.0%
+- Market crash 20%: −8.0%
+- RBI surprise rate hike (+50 bps): −3.1%
+- Financial Services sector falls 25%: −7.5%
+
+**Look-back check (illustrative, not a track record):** holding these weights over the last 126 trading days returned 9.6% vs NIFTY 50 11.7%, Sharpe 2.92, max drawdown 3.4%.
 <!-- RESULTS:END -->
 
 ## Data sources
@@ -73,7 +121,7 @@ Coverage: 16 NIFTY 50 companies across 10 sectors.
 ## AI disclosure
 
 - **AI coding assistant:** this project was built with **Claude Code** (Anthropic, Claude Opus 5.5), directed by the participant.
-- **Models used at runtime:** Google **Gemini 3.5 Flash** (fallback: Gemini 3.5 Flash-Lite) for the research, debate and judge agents; **ElevenLabs** (`eleven_flash_v2_5`) for voice.
+- **Models used at runtime:** Google **Gemini 3.5 Flash-Lite** (free tier) for the plain-language explanation on live re-runs, and optionally for the full LLM engine; **ElevenLabs** (`eleven_flash_v2_5`) for voice. Published forecasts come from the rule engine (no model).
 
 ## Run locally
 

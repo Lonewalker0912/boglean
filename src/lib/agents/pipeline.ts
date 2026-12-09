@@ -33,6 +33,8 @@ export interface CompanyAnalysis {
     modelNotes: string[];
   };
   citationStats: { total: number; verified: number; droppedClaims: number };
+  engine?: "rules" | "llm" | "rules+llm";
+  signals?: { key: string; label: string; value: number; weight: number }[];
 }
 
 const onlySupported = (cs: CheckedClaim[]) => cs.filter((c) => c.supported);
@@ -104,5 +106,6 @@ export async function analyseCompany(company: string, name: string, corpus: Doc[
       verified: citations.filter((c) => c.status === "exact" || c.status === "fuzzy").length,
       droppedClaims: allClaims.filter((c) => !c.supported).length,
     },
+    engine: "llm",
   };
 }

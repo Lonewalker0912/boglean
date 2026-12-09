@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 /** Used when the main model is overloaded (503) for a couple of attempts in a row. */
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite";
 

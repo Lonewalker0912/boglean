@@ -20,7 +20,7 @@ export interface Passage {
 }
 
 export interface Citation {
-  docId: string;
+  docId?: string; // derived from passageId when checked
   passageId: string;
   quote: string; // verbatim span the claim relies on
 }
