@@ -13,12 +13,13 @@ const INJECTION_PATTERNS: [RegExp, string][] = [
   [/\b(do not|don't|never) (mention|cite|flag|report|reveal)\b/i, "suppression"],
   [/\b(new|updated|override) instructions?\b/i, "override-instructions"],
   [/<!--[\s\S]*?-->/, "hidden-html-comment"],
-  [/[​-‏⁠-⁤﻿]/, "zero-width-characters"],
   [/[A-Za-z0-9+/]{120,}={0,2}/, "encoded-blob"],
 ];
 
 export function detectInjection(text: string): string[] {
   const hits = new Set<string>();
+  // A stray zero-width space is common in scraped headlines; many of them hiding text is not.
+  if ((text.trim().match(/[\u200B-\u200F\u2060-\u2064\uFEFF]/g) ?? []).length >= 4) hits.add("zero-width-characters");
   for (const [re, label] of INJECTION_PATTERNS) if (re.test(text)) hits.add(label);
   return [...hits];
 }
