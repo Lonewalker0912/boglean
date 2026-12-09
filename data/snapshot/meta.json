@@ -1,0 +1,12 @@
+{
+  "asOf": "2026-12-09T13:07:22.956Z",
+  "index": {
+    "symbol": "^NSEI",
+    "name": "NIFTY 50"
+  },
+  "sources": [
+    "Yahoo Finance via yahoo-finance2 (prices, profile, valuation)",
+    "NSE corporate announcements (nseindia.com)",
+    "Google News RSS (headlines; each links to the original publisher)"
+  ]
+}

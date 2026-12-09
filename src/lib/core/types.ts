@@ -10,6 +10,7 @@ export interface Doc {
   date: string; // ISO date (shifted, as given in the dataset)
   title?: string;
   text: string;
+  url?: string; // where the document can be checked
 }
 
 export interface Passage {
