@@ -6,11 +6,20 @@ export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 /** Used when the main model is overloaded (503) for a couple of attempts in a row. */
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite";
 
-let client: GoogleGenAI | null = null;
-function ai(): GoogleGenAI {
+/** The one method of the Gemini SDK this module uses, so another client (or a test double) can stand in. */
+export type ModelClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
+
+let client: ModelClient | null = null;
+function ai(): ModelClient {
+  if (client) return client;
   if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not set");
-  client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return client;
+}
+
+/** Replace the model client (used by tests to run without network access). Pass null to restore the default. */
+export function setModelClient(c: ModelClient | null): void {
+  client = c;
 }
 
 export interface Usage {

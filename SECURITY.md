@@ -19,6 +19,10 @@ Boglean reads untrusted text (news, social posts and items anyone can add to the
 | Browser attacks | Content-Security-Policy (self only, no framing, no plugins), HSTS, `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and Permissions-Policy | `next.config.ts` |
 | Financial harm | Paper trading only, no order execution, education disclaimers on every explanation, and forecasts limited to 10–90% | `src/lib/config.ts`, UI |
 
+## Confirming market-moving claims
+
+A rate move from a non-official source only counts as confirmed when a reputable report in the snapshot describes the same move (the same direction and size). A blog claiming "RBI hikes 75 bps" is not confirmed by older coverage of a 50 bps hike. The tests in `tests/agents.test.ts` cover both cases.
+
 ## Known limitations
 
 - **Live-feed sources are self-declared.** In the demo anyone can type "Reserve Bank of India" as the source, and that item is treated as official. A production system would verify items by fetching them from the official domain (rbi.org.in, nseindia.com) rather than trusting the label. Unconfirmed allegations still need independent corroboration whatever their source.

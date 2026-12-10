@@ -160,22 +160,44 @@ npm run ingest               # fetch a fresh data snapshot
 npm run analyse              # run the research desk over all companies
 npm run report               # write the results into this README
 npm run dev                  # http://localhost:3000
-npm test                     # 43 tests
-npm run check                # typecheck + lint (incl. accessibility rules) + format check + tests
+npm test                     # 85 tests, about 6 seconds, no network or API keys needed
+npm run test:coverage        # the same, with a coverage report (fails below the thresholds)
+npm run check                # typecheck + lint (incl. accessibility rules) + format check + tests with coverage
 ```
 
 ## Testing and quality
 
-- **43 automated tests** (`node:test` via `tsx`, run with `npm test`):
-  - **API, end to end:** blocked rumours, quarantined injections, RBI rate updates, company re-runs, input validation, size limits and rate limits
+- **85 automated tests in 10 files** (`node:test` via `tsx`). They need no network and no API keys: the AI model and the voice service are replaced by scripted fakes.
+- **Coverage: 98.6% of lines, 94.8% of functions, 86.8% of branches** across all of `src/`, measured with `c8`. CI fails if lines drop below 95%, functions below 90% or branches below 80%.
+- **What is tested:**
+  - **Interaction:** the whole page in a browser-like DOM (happy-dom with Testing Library), used the way a person would:
+    - choosing companies and filtering by sector
+    - keyboard tabs (arrow keys, Home, End)
+    - Hindi mode and the read-aloud fallback
+    - every menu section and deep links
+    - all four live tests through the real API handler, then Undo
+    - error and network-failure messages
+    - reading the price chart with the keyboard
+  - **The AI desk, against a scripted model:**
+    - five calls per company
+    - fabricated quotes dropped in code, and debaters only see verified facts
+    - absurd probabilities still give bounded forecasts
+    - rate limits retried, permanent errors not retried
+    - slow narration times out at 8 seconds
+  - **APIs, end to end:**
+    - blocked rumours and quarantined injections
+    - RBI rate updates; rate claims are only confirmed by a report of the same move
+    - company re-runs
+    - input validation, size limits and rate limits
+    - text-to-speech speaks only stored text and caches it
   - **The full engine on the real data snapshot:** bounded probabilities, every citation verified, deterministic output
-  - **Live state:** after a rate hike, every explanation quotes the new probability, and the ghost dot keeps the old one
   - **Property tests:** 300 random portfolios never break the position, sector, cash or stress limits
   - **Backtest:** a no-look-ahead check
-  - **Model replies:** malformed replies (out-of-range or missing probabilities, oversized text) are made safe
-  - **Rendering:** page landmarks, a single `h1`, text alternatives for every chart, tables with captions
-  - **Core logic:** the firewall, citations, calibration and rate shocks
-- **`npm run check`** runs typecheck, ESLint (Next.js rules plus `jsx-a11y` accessibility rules as errors), the Prettier format check and the tests. Strict TypeScript, with no `any` in the codebase.
+  - **Rendering and pages:**
+    - landmarks, a single `h1`, text alternatives for every chart, tables with captions
+    - error and 404 pages
+    - sitemap, robots and manifest
+- **CI on every push** (GitHub Actions): typecheck, ESLint (Next.js rules plus `jsx-a11y` accessibility rules as errors), the Prettier format check, the tests with coverage thresholds, and a production build. Strict TypeScript, with no `any` in the codebase.
 - **One config file** (`src/lib/config.ts`) holds every threshold, so the engine, portfolio and UI copy can never disagree.
 
 **Measured on the production build:**

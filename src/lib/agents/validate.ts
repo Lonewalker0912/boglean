@@ -11,10 +11,13 @@ const text = (max: number) =>
     .catch("")
     .transform((s) => s.trim().slice(0, max));
 /** A probability in [0, 1]. Numbers and numeric strings are accepted; anything else means "no view" (50%). */
-const probability = z.unknown().transform((v) => {
-  const p = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0.5;
-});
+const probability = z
+  .unknown()
+  .optional()
+  .transform((v) => {
+    const p = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+    return Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0.5;
+  });
 const list = <T extends z.ZodType>(item: T, max: number) =>
   z
     .array(item)

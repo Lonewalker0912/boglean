@@ -21,7 +21,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: ["**/*.tsx"], rules: { ...a11yRules, "jsx-a11y/label-has-associated-control": ["error", { assert: "either" }] } },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts"]),
 ]);
 
 export default eslintConfig;

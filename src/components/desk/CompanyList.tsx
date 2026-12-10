@@ -43,7 +43,7 @@ export default function CompanyList({
           ))}
         </select>
       </div>
-      <ul className="max-h-[70vh] overflow-y-auto py-1">
+      <ul className="max-h-[70vh] overflow-y-auto py-1" aria-labelledby="company-list-title">
         {shown.map((a) => {
           const p = pOut(a);
           const isSel = a.company === selected;

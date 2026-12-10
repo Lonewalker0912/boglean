@@ -58,3 +58,10 @@ flowchart LR
 - `api.test.ts`: the HTTP handlers end to end, including validation, size limits and rate limiting
 - `state.test.ts`: live-state reducer (explanations stay in sync with numbers), model-reply validation, attribute escaping, client data slimming
 - `ui.test.ts`: formatting, and server rendering of the page and every component (landmarks, a single `h1`, text alternatives, table captions)
+- `interaction.test.ts`: the page in happy-dom with Testing Library; clicks, keys and typing, with `/api/feed` served in-process by the real handler
+- `agents.test.ts`: the Gemini client (validation, retries, timeouts) and live narration, against a scripted model via `setModelClient`
+- `pipeline.test.ts`: the five-call LLM desk end to end, with honest and fabricated quotes
+- `tts.test.ts`: the voice route with a fake voice service
+- `app.test.ts`: page, error and 404 pages, metadata routes
+
+Coverage is measured with `c8` (`npm run test:coverage`), and CI enforces the thresholds in `.c8rc.json`.

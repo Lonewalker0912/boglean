@@ -62,7 +62,15 @@ export async function processFeedItem(input: FeedItemInput): Promise<FeedOutcome
 
   if (!company) {
     const event = detectRateEvent(`${item.title ?? ""} ${item.text}`);
-    if (!event || assessment.verdict !== "trusted") {
+    // A rate move counts only from an official source, or when a reputable report confirms the same move
+    // (direction and size): an older story about a different decision is not confirmation.
+    const sameMove = (id: string) => {
+      const d = docs.find((x) => x.id === id);
+      const e = d && detectRateEvent(`${d.title ?? ""} ${d.text}`);
+      return !!e && !!event && e.kind === event.kind && e.bps === event.bps;
+    };
+    const confirmed = assessment.credibility >= 0.85 || assessment.corroboratedBy.some(sameMove);
+    if (!event || assessment.verdict !== "trusted" || !confirmed) {
       return {
         item,
         assessment,
